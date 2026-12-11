@@ -11,8 +11,10 @@ import {
   AppState,
   Linking,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +36,7 @@ import { shouldAlertOnRefresh, shouldStartPolling } from './src/database/migrati
 import { ensureFeedingReminderPermission, refreshFeedingReminder } from './src/utils/feedingReminder';
 import { createDeviceTokenChangeGate, loadPartnerPushSettings, reconcilePartnerPush } from './src/utils/partnerPush';
 import { getPartnerPushDeps } from './src/utils/partnerPushDeps';
+import { isWideDashboard } from './src/utils/layout';
 import { Dashboard } from './src/screens/Dashboard';
 import { LogFormula } from './src/screens/LogFormula';
 import { LogDiaper } from './src/screens/LogDiaper';
@@ -50,6 +53,9 @@ const SYNC_TIMEOUT_MS = 20_000;
 const SYNC_POLL_INTERVAL_MS = 90_000;
 // 음성기록을 뺀 뒤 기존 기기에 남은 설정값입니다. 한 번 지웁니다.
 const LEGACY_AUTO_VOICE_KEY = '@babycheck/autoVoiceOnOpen';
+// 가로 대시보드를 보는 동안 화면을 켜 둘지 정하는 설정 키입니다. 값이 'false'일 때만 꺼짐이고 없으면 켜짐입니다.
+const KEEP_AWAKE_KEY = '@babycheck/keepAwakeOnWideDashboard';
+const KEEP_AWAKE_TAG = 'babycheck-dashboard';
 
 // 'pending'은 이전 준비 중입니다(07 2.3 관문). 오류가 아니라서 재시도 배너를 띄우지 않습니다.
 type SyncState = 'idle' | 'syncing' | 'error' | 'pending';
@@ -94,6 +100,13 @@ function MainApp() {
   const [isLoading, setIsLoading] = useState(true);
   // 앱이 다시 앞으로 올 때마다 올라가는 값입니다. 가족 기록 알림 등록 맞추기가 씁니다.
   const [foregroundRevision, setForegroundRevision] = useState(0);
+  // 앱이 지금 앞에 있는지 나타냅니다. 화면 꺼짐 방지는 앞에 있을 때만 켭니다.
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  // 가로 폭이 넓은 가로 화면이면 홈을 세 칸 대시보드로 그립니다.
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const wide = isWideDashboard(windowWidth, windowHeight);
+  // 화면 꺼짐 방지 설정입니다. null은 아직 읽지 않은 상태입니다.
+  const [keepAwakeEnabled, setKeepAwakeEnabled] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [syncState, setSyncState] = useState<SyncState>('idle');
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -125,10 +138,35 @@ function MainApp() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
+      setAppActive(state === 'active');
       if (state === 'active') setForegroundRevision(revision => revision + 1);
     });
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(KEEP_AWAKE_KEY)
+      .catch(() => null)
+      .then(stored => {
+        if (mounted) setKeepAwakeEnabled(stored !== 'false');
+      });
+    return () => { mounted = false; };
+  }, []);
+
+  const handleKeepAwakeEnabledChange = (value: boolean) => {
+    setKeepAwakeEnabled(value);
+    AsyncStorage.setItem(KEEP_AWAKE_KEY, String(value)).catch(error => console.warn('Keep awake setting save failed', error));
+  };
+
+  // 설정이 켜져 있고 가로 대시보드가 앞에 보이는 동안에만 화면을 켜 둡니다.
+  const keepAwakeActive = keepAwakeEnabled === true && !isLoading && !!profile && wide && activeScreen === 'dashboard' && appActive;
+  useEffect(() => {
+    const warn = (error: unknown) => console.warn('Keep awake update failed', error);
+    if (keepAwakeActive) activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(warn);
+    else deactivateKeepAwake(KEEP_AWAKE_TAG).catch(warn);
+    return () => { deactivateKeepAwake(KEEP_AWAKE_TAG).catch(warn); };
+  }, [keepAwakeActive]);
 
   // 첫 실행 접근권한 안내입니다.
   const [permissionNoticeVisible, setPermissionNoticeVisible] = useState(false);
@@ -987,6 +1025,7 @@ function MainApp() {
                 nextFeedingForLogId: timestamp ? feedingLogId : undefined,
               });
             }}
+            layout={wide ? 'wide' : 'phone'}
           />
         );
       case 'formula':
@@ -1045,6 +1084,8 @@ function MainApp() {
             onGetFamilyDeletionStatus={getFamilyDeletionStatus}
             partnerPushTokenError={partnerPushTokenError}
             onPartnerPushSettingsChanged={() => setPartnerPushSettingsVersion(version => version + 1)}
+            keepAwakeEnabled={keepAwakeEnabled}
+            onKeepAwakeEnabledChange={handleKeepAwakeEnabledChange}
           />
         );
     }
@@ -1113,7 +1154,9 @@ function MainApp() {
 
       {/* Screen Body */}
       <View style={styles.body}>
-        {renderScreenContent()}
+        {wide && activeScreen !== 'dashboard' ? (
+          <View style={styles.wideBody}>{renderScreenContent()}</View>
+        ) : renderScreenContent()}
       </View>
 
       {/* Custom Bottom Tab Bar */}
@@ -1217,6 +1260,13 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  // 가로 태블릿에서 홈이 아닌 화면이 지나치게 늘어나지 않도록 가운데에 놓습니다.
+  wideBody: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
   },
   tabBar: {
     backgroundColor: COLORS.card,

@@ -71,6 +71,10 @@ interface ProfileProps {
   partnerPushTokenError: boolean;
   /** 가족 기록 알림 설정을 저장한 뒤 서버 등록을 다시 맞추도록 알립니다. */
   onPartnerPushSettingsChanged: () => void;
+  /** 가로 태블릿 대시보드를 보는 동안 화면을 켜 둘지 여부입니다. null은 아직 설정을 읽지 않은 상태입니다. */
+  keepAwakeEnabled: boolean | null;
+  /** 스위치를 누르면 바로 저장합니다. 아래 저장 버튼과 상관없습니다. */
+  onKeepAwakeEnabledChange: (value: boolean) => void;
 }
 
 const PARTNER_PUSH_TYPE_LABEL: Record<PartnerPushType, string> = {
@@ -311,6 +315,8 @@ export const Profile: React.FC<ProfileProps> = ({
   onGetFamilyDeletionStatus,
   partnerPushTokenError,
   onPartnerPushSettingsChanged,
+  keepAwakeEnabled,
+  onKeepAwakeEnabledChange,
 }) => {
   const [name, setName] = useState(profile.name);
   const [birthDate, setBirthDate] = useState(profile.birthDate);
@@ -1090,6 +1096,25 @@ export const Profile: React.FC<ProfileProps> = ({
               ))}
             </View>
             <Text style={styles.reminderHint}>30~720분 사이로 설정할 수 있어요. 변경 후 아래 저장 버튼을 눌러주세요.</Text>
+          </View>
+        </View>
+
+        <View style={styles.backupCard}>
+          <View style={styles.reminderHeader}>
+            <View style={styles.reminderText}>
+              <Text style={styles.backupTitle}>📺 태블릿 대시보드</Text>
+              <Text style={[styles.backupDesc, styles.partnerNoMargin]}>
+                태블릿을 가로로 두면 홈이 대시보드로 바뀌어요. 켜 두면 대시보드를 보는 동안 화면이 꺼지지 않아요.
+              </Text>
+            </View>
+            <Switch
+              value={keepAwakeEnabled === true}
+              disabled={keepAwakeEnabled === null}
+              onValueChange={onKeepAwakeEnabledChange}
+              trackColor={{ false: COLORS.border, true: COLORS.primary + '80' }}
+              thumbColor={keepAwakeEnabled === true ? COLORS.primary : '#FFFFFF'}
+              accessibilityLabel="대시보드 화면 꺼짐 방지"
+            />
           </View>
         </View>
 
