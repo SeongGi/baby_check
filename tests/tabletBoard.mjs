@@ -118,6 +118,22 @@ test('13. isWideDashboard: 폭 900 이상이고 가로가 더 길 때만 참입�
   assert.equal(isWideDashboard(390, 844), false);
 });
 
+test('14. 수유량이 숫자가 아닌 기록은 0으로 세어 합계가 NaN이 되지 않습니다', () => {
+  const broken = { id: id(), type: 'formula', timestamp: at(11, 27, 9) };
+  const days = getDailyTotals([broken, formula(at(11, 27, 10), 120)], NOW);
+  assert.equal(days[6].formulaMl, 120);
+  assert.ok(days.every(day => Number.isFinite(day.formulaMl)));
+});
+
+test('15. 자정에 서머타임이 바뀌는 시간대에서도 날짜 칸이 겹치지 않습니다', () => {
+  const days = getDailyTotals([], NOW);
+  for (let index = 1; index < days.length; index += 1) {
+    const prev = new Date(days[index - 1].start);
+    const expected = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 1).getTime();
+    assert.equal(days[index].start, expected);
+  }
+});
+
 let failed = 0;
 for (const [name, run] of tests) {
   try {

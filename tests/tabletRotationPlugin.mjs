@@ -110,6 +110,15 @@ test('7. Kotlin이 아니면 에러를 던집니다', () => {
   assert.throws(() => applyTabletRotation(TEMPLATE, 'java'), /Kotlin/);
 });
 
+test('9. onConfigurationChanged가 있는데 super 호출이 없으면 에러를 던집니다', () => {
+  const broken = TEMPLATE.replace(
+    /\n}\s*$/,
+    '\n  override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {\n  }\n}\n',
+  );
+  assert.ok(broken.includes('override fun onConfigurationChanged'));
+  assert.throws(() => applyTabletRotation(broken), /super\.onConfigurationChanged\(/);
+});
+
 test('8. 기본 export는 config plugin 함수입니다', () => {
   assert.equal(typeof withTabletRotation, 'function');
   assert.equal(typeof applyTabletRotation, 'function');

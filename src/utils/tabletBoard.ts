@@ -49,8 +49,8 @@ export const getDailyTotals = (logs: BabyLogEntry[], now: number, days = 7): Dai
     const date = new Date(now);
     date.setDate(date.getDate() - (days - 1 - index));
     date.setHours(0, 0, 0, 0);
-    const next = new Date(date);
-    next.setDate(next.getDate() + 1);
+    // 자정에 서머타임이 바뀌는 시간대에서 날짜 칸이 겹치지 않도록 다음 날 자정을 날짜로 새로 만듭니다.
+    const next = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     const start = date.getTime();
     const end = next.getTime();
     let formulaMl = 0;
@@ -58,7 +58,7 @@ export const getDailyTotals = (logs: BabyLogEntry[], now: number, days = 7): Dai
     let urines = 0;
     for (const log of logs) {
       if (log.timestamp < start || log.timestamp >= end) continue;
-      if (log.type === 'formula') formulaMl += log.amount;
+      if (log.type === 'formula') formulaMl += Number(log.amount) || 0;
       else if (log.type === 'stool') stools += 1;
       else if (log.type === 'urine') urines += 1;
     }

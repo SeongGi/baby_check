@@ -101,7 +101,8 @@ function MainApp() {
   // 앱이 다시 앞으로 올 때마다 올라가는 값입니다. 가족 기록 알림 등록 맞추기가 씁니다.
   const [foregroundRevision, setForegroundRevision] = useState(0);
   // 앱이 지금 앞에 있는지 나타냅니다. 화면 꺼짐 방지는 앞에 있을 때만 켭니다.
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  // 시작 직후 값이 'unknown'일 수 있어 내려간 상태로 확인될 때만 앞에 없다고 봅니다.
+  const [appActive, setAppActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   // 가로 폭이 넓은 가로 화면이면 홈을 세 칸 대시보드로 그립니다.
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const wide = isWideDashboard(windowWidth, windowHeight);
@@ -1154,9 +1155,10 @@ function MainApp() {
 
       {/* Screen Body */}
       <View style={styles.body}>
-        {wide && activeScreen !== 'dashboard' ? (
-          <View style={styles.wideBody}>{renderScreenContent()}</View>
-        ) : renderScreenContent()}
+        {/* 회전할 때 화면이 새로 만들어져 입력 중인 값이 사라지지 않도록 늘 같은 View로 감싸고 스타일만 바꿉니다. */}
+        <View style={wide && activeScreen !== 'dashboard' ? styles.wideBody : styles.screenBody}>
+          {renderScreenContent()}
+        </View>
       </View>
 
       {/* Custom Bottom Tab Bar */}
@@ -1262,6 +1264,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   // 가로 태블릿에서 홈이 아닌 화면이 지나치게 늘어나지 않도록 가운데에 놓습니다.
+  screenBody: {
+    flex: 1,
+  },
   wideBody: {
     flex: 1,
     width: '100%',
