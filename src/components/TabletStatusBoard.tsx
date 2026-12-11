@@ -38,88 +38,95 @@ export const TabletStatusBoard: React.FC<TabletStatusBoardProps> = ({
 
   return (
     <View style={styles.board}>
-      <View style={styles.clockBlock}>
+      <View style={styles.clockRow}>
         <Text style={styles.clock}>{formatTime(now)}</Text>
-        <Text style={styles.date}>{formatBoardDate(now)}</Text>
-        <View style={styles.nameRow}>
-          <Text style={styles.babyName}>{babyName}</Text>
-          <View style={styles.ddayBadge}>
-            <Text style={styles.ddayText}>D+{dday}</Text>
+        <View style={styles.clockSide}>
+          <Text style={styles.date}>{formatBoardDate(now)}</Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.babyName} numberOfLines={1}>{babyName}</Text>
+            <View style={styles.ddayBadge}>
+              <Text style={styles.ddayText}>D+{dday}</Text>
+            </View>
           </View>
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>🍼 마지막 수유</Text>
-        {latestFeeding ? (
-          <>
-            <Text style={styles.bigValue}>{formatAgo(latestFeeding.timestamp, now)}</Text>
-            <Text style={styles.cardSub}>
-              {formatTime(latestFeeding.timestamp)}
-              {latestFeeding.amountMl ? ` · ${latestFeeding.amountMl}ml` : ''}
-            </Text>
-          </>
-        ) : (
-          <Text style={styles.emptyValue}>기록 없음</Text>
-        )}
-      </View>
-
-      {latestFeeding && nextFeedingAt ? (
-        <TouchableOpacity
-          style={[styles.card, styles.nextFeedingCard]}
-          onPress={onPressNextFeeding}
-          accessibilityRole="button"
-          accessibilityLabel="다음 수유 시간 변경"
-        >
-          <Text style={styles.cardTitle}>⏰ 다음 수유</Text>
-          <Text style={[styles.bigValue, styles.nextFeedingTime]}>{formatTime(nextFeedingAt)}</Text>
-          <Text style={[styles.remaining, overdue && styles.overdueText]}>{remainingText}</Text>
-        </TouchableOpacity>
-      ) : null}
-
-      {activeTimed.length > 0 ? (
-        <View style={styles.activeBlock}>
-          {activeTimed.map(item => (
-            <Text key={item.key} style={[styles.activeText, { color: item.color }]}>
-              {item.title} · {item.elapsedText}
-            </Text>
-          ))}
+      {/* 거치해 두고 멀리서 보는 화면이라 스크롤 없이 한 화면에 들어오도록 두 칸 격자로 놓습니다. */}
+      <View style={styles.cardRow}>
+        <View style={[styles.card, styles.halfCard]}>
+          <Text style={styles.cardTitle}>🍼 마지막 수유</Text>
+          {latestFeeding ? (
+            <>
+              <Text style={styles.bigValue} numberOfLines={1} adjustsFontSizeToFit>{formatAgo(latestFeeding.timestamp, now)}</Text>
+              <Text style={styles.cardSub} numberOfLines={1}>
+                {formatTime(latestFeeding.timestamp)}
+                {latestFeeding.amountMl ? ` · ${latestFeeding.amountMl}ml` : ''}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.emptyValue}>기록 없음</Text>
+          )}
         </View>
-      ) : null}
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>🧷 마지막 기저귀</Text>
-        {latestDiaper ? (
-          <>
-            <Text style={styles.bigValue}>{formatAgo(latestDiaper.timestamp, now)}</Text>
-            <Text style={styles.cardSub}>{latestDiaper.kind === 'stool' ? '대변' : '소변'}</Text>
-          </>
+        {latestFeeding && nextFeedingAt ? (
+          <TouchableOpacity
+            style={[styles.card, styles.halfCard, styles.nextFeedingCard]}
+            onPress={onPressNextFeeding}
+            accessibilityRole="button"
+            accessibilityLabel="다음 수유 시간 변경"
+          >
+            <Text style={styles.cardTitle}>⏰ 다음 수유</Text>
+            <Text style={[styles.bigValue, styles.nextFeedingTime]} numberOfLines={1} adjustsFontSizeToFit>{formatTime(nextFeedingAt)}</Text>
+            <Text style={[styles.remaining, overdue && styles.overdueText]} numberOfLines={1}>{remainingText}</Text>
+          </TouchableOpacity>
         ) : (
-          <Text style={styles.emptyValue}>기록 없음</Text>
+          <View style={[styles.card, styles.halfCard]}>
+            <Text style={styles.cardTitle}>⏰ 다음 수유</Text>
+            <Text style={styles.emptyValue}>정하지 않음</Text>
+          </View>
         )}
       </View>
 
+      <View style={styles.cardRow}>
+        <View style={[styles.card, styles.halfCard]}>
+          <Text style={styles.cardTitle}>🧷 마지막 기저귀</Text>
+          {latestDiaper ? (
+            <>
+              <Text style={styles.bigValue} numberOfLines={1} adjustsFontSizeToFit>{formatAgo(latestDiaper.timestamp, now)}</Text>
+              <Text style={styles.cardSub}>{latestDiaper.kind === 'stool' ? '대변' : '소변'}</Text>
+            </>
+          ) : (
+            <Text style={styles.emptyValue}>기록 없음</Text>
+          )}
+        </View>
+
+        <View style={[styles.card, styles.halfCard]}>
+          <Text style={styles.cardTitle}>⏱ 진행 중</Text>
+          {activeTimed.length > 0 ? activeTimed.map(item => (
+            <View key={item.key} style={styles.activeItem}>
+              <Text style={[styles.activeTitle, { color: item.color }]} numberOfLines={1}>{item.title}</Text>
+              <Text style={[styles.activeElapsed, { color: item.color }]} numberOfLines={1} adjustsFontSizeToFit>{item.elapsedText}</Text>
+            </View>
+          )) : (
+            <Text style={styles.emptyValue}>없음</Text>
+          )}
+        </View>
+      </View>
+
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>오늘 합계</Text>
-        <Text style={styles.totalValue}>
-          {today.formulaMl} <Text style={styles.totalUnit}>/ {today.targetMl}ml</Text>
-        </Text>
+        <View style={styles.totalHeader}>
+          <Text style={styles.cardTitle}>오늘 수유</Text>
+          <Text style={styles.totalValue}>
+            {today.formulaMl} <Text style={styles.totalUnit}>/ {today.targetMl}ml</Text>
+          </Text>
+        </View>
         <View style={styles.progressBarBg}>
           <View style={[styles.progressBarFill, { width: `${progress * 100}%` }]} />
         </View>
         <View style={styles.countRow}>
-          <View style={styles.countItem}>
-            <Text style={styles.countLabel}>💩 대변</Text>
-            <Text style={styles.countValue}>{today.stools}</Text>
-          </View>
-          <View style={styles.countItem}>
-            <Text style={styles.countLabel}>💧 소변</Text>
-            <Text style={styles.countValue}>{today.urines}</Text>
-          </View>
-          <View style={styles.countItem}>
-            <Text style={styles.countLabel}>🛁 목욕</Text>
-            <Text style={styles.countValue}>{today.baths}</Text>
-          </View>
+          <Text style={styles.countText}>💩 대변 <Text style={styles.countValue}>{today.stools}</Text></Text>
+          <Text style={styles.countText}>💧 소변 <Text style={styles.countValue}>{today.urines}</Text></Text>
+          <Text style={styles.countText}>🛁 목욕 <Text style={styles.countValue}>{today.baths}</Text></Text>
         </View>
       </View>
     </View>
@@ -128,72 +135,88 @@ export const TabletStatusBoard: React.FC<TabletStatusBoardProps> = ({
 
 const styles = StyleSheet.create({
   board: {
-    gap: 16,
+    gap: 12,
   },
-  clockBlock: {
+  clockRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 4,
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 4,
   },
   clock: {
-    fontSize: 56,
+    fontSize: 52,
     fontWeight: 'bold',
     color: COLORS.text,
   },
+  clockSide: {
+    alignItems: 'flex-end',
+    flexShrink: 1,
+  },
   date: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '600',
     color: COLORS.textMuted,
-    marginTop: 2,
   },
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 8,
+    gap: 8,
+    marginTop: 6,
   },
   babyName: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: 'bold',
     color: COLORS.text,
+    flexShrink: 1,
   },
   ddayBadge: {
     backgroundColor: COLORS.primary,
-    borderRadius: 12,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
   },
   ddayText: {
     color: '#FFFFFF',
     fontWeight: 'bold',
-    fontSize: 16,
+    fontSize: 14,
+  },
+  cardRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
   card: {
     backgroundColor: COLORS.card,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  halfCard: {
+    flex: 1,
+    minWidth: 0,
+  },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
     color: COLORS.textMuted,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   bigValue: {
-    fontSize: 40,
+    fontSize: 32,
     fontWeight: 'bold',
     color: COLORS.text,
   },
   emptyValue: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: 'bold',
     color: COLORS.textMuted,
+    marginTop: 6,
   },
   cardSub: {
-    fontSize: 18,
+    fontSize: 16,
     color: COLORS.textMuted,
-    marginTop: 4,
+    marginTop: 2,
   },
   nextFeedingCard: {
     backgroundColor: '#F3EFE8',
@@ -203,60 +226,65 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   remaining: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: 'bold',
     color: '#62825E',
-    marginTop: 4,
+    marginTop: 2,
   },
   overdueText: {
     color: '#D95D5D',
   },
-  activeBlock: {
-    gap: 8,
-    paddingHorizontal: 4,
+  activeItem: {
+    marginTop: 2,
   },
-  activeText: {
-    fontSize: 24,
+  activeTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  activeElapsed: {
+    fontSize: 26,
     fontWeight: 'bold',
   },
+  totalHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   totalValue: {
-    fontSize: 40,
+    fontSize: 32,
     fontWeight: 'bold',
     color: COLORS.text,
   },
   totalUnit: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 'normal',
     color: COLORS.textMuted,
   },
   progressBarBg: {
-    height: 12,
+    height: 10,
     backgroundColor: 'rgba(0, 0, 0, 0.05)',
-    borderRadius: 6,
-    marginTop: 12,
+    borderRadius: 5,
+    marginTop: 8,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
     backgroundColor: COLORS.primary,
-    borderRadius: 6,
+    borderRadius: 5,
   },
   countRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 18,
+    justifyContent: 'space-between',
+    marginTop: 12,
   },
-  countItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  countLabel: {
-    fontSize: 15,
+  countText: {
+    fontSize: 16,
     fontWeight: '600',
     color: COLORS.textMuted,
   },
   countValue: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: 'bold',
     color: COLORS.text,
   },

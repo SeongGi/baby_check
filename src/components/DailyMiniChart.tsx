@@ -34,7 +34,8 @@ export const DailyMiniChart: React.FC<DailyMiniChartProps> = ({ days, onPress })
               </View>
               <Text style={[styles.label, isToday && styles.todayText]}>{day.label}</Text>
               <Text style={[styles.dayName, isToday && styles.todayText]}>{day.dayName}</Text>
-              <Text style={styles.diapers}>💩{day.stools} 💧{day.urines}</Text>
+              <Text style={styles.diapers} numberOfLines={1}>💩{day.stools}</Text>
+              <Text style={styles.diapers} numberOfLines={1}>💧{day.urines}</Text>
             </View>
           );
         })}
@@ -107,8 +108,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   diapers: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
-    marginTop: 4,
+    marginTop: 2,
   },
 });

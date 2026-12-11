@@ -989,7 +989,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             style={styles.modalOverlay}
             behavior="padding"
           >
-            <View style={styles.modalContent}>
+            <View style={isWide ? [styles.modalContent, styles.modalContentWide] : styles.modalContent}>
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>기록 수정 ({isTimedType(editingLog.type) ? TIMED_META[editingLog.type].modalTitleWord : editingLog.type === 'formula' ? '수유' : editingLog.type === 'stool' ? '대변' : editingLog.type === 'bath' ? '목욕' : editingLog.type === 'weight' ? '체중' : editingLog.type === 'temperature' ? '체온' : '소변'})</Text>
@@ -998,7 +998,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <KeyboardAwareScrollView containerStyle={styles.modalScrollContainer} style={styles.modalScrollView} showsVerticalScrollIndicator={false}>
+              <KeyboardAwareScrollView containerStyle={isWide ? [styles.modalScrollContainer, styles.modalScrollContainerWide] : styles.modalScrollContainer} style={styles.modalScrollView} showsVerticalScrollIndicator={false}>
                 {/* 1. Time edit section */}
                 <View style={styles.modalSection}>
                   <Text style={styles.modalSectionTitle}>{isTimedType(editingLog.type) ? TIMED_META[editingLog.type].startSectionTitle : '⏰ 시간 설정'}</Text>
@@ -1485,7 +1485,6 @@ const styles = StyleSheet.create({
   wideContainer: {
     flex: 1,
     flexDirection: 'row',
-    gap: 16,
     backgroundColor: COLORS.background,
   },
   wideColumn: {
@@ -1691,6 +1690,10 @@ const styles = StyleSheet.create({
   },
   // 내용 높이만큼만 차지하다가 카드가 줄어들면 함께 줄어듭니다.
   modalScrollContainer: { flex: 0, flexShrink: 1 },
+  // 가로 태블릿은 화면 높이가 낮아 수정 창 내용이 넘칩니다. 웹은 flex: 0의 기본 높이를 0으로 풀어 본문이 접히므로 기본 높이를 내용 크기로 못 박습니다.
+  modalScrollContainerWide: { flexBasis: 'auto' },
+  // 가로 태블릿에서 수정 창이 화면 끝까지 늘어나지 않게 폭을 제한합니다.
+  modalContentWide: { maxWidth: 720, alignSelf: 'center' },
   modalScrollView: {
     marginBottom: 12,
   },
