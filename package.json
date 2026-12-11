@@ -1,6 +1,6 @@
 {
   "name": "baby_check",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "main": "index.ts",
   "dependencies": {
     "@expo/ui": "~56.0.26",
@@ -11,6 +11,7 @@
     "expo-crypto": "~56.0.5",
     "expo-file-system": "~56.0.11",
     "expo-intent-launcher": "~56.0.4",
+    "expo-keep-awake": "~56.0.3",
     "expo-notifications": "~56.0.25",
     "expo-sharing": "~56.0.26",
     "expo-splash-screen": "~56.0.15",
@@ -42,7 +43,8 @@
     "test:push": "bash tools/sync-harness/verify.sh push",
     "test:permission": "node tests/permissionNotice.mjs",
     "test:partner-push": "node tests/partnerPush.mjs",
-    "test:weekly-cards": "node tests/weeklyCards.mjs"
+    "test:weekly-cards": "node tests/weeklyCards.mjs",
+    "test:tablet": "node tests/tabletBoard.mjs && node tests/tabletRotationPlugin.mjs"
   },
   "private": true
 }
