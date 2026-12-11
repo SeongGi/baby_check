@@ -52,6 +52,7 @@
     "owner": "seonggi",
     "plugins": [
       "./plugins/withBabyStatusWidget",
+      "./plugins/withTabletRotation",
       "expo-notifications",
       [
         "expo-widgets",
