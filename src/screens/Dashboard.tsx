@@ -19,6 +19,9 @@ import { getDDay, formatTime, getRelativeDateString, formatDateTime } from '../u
 import { BottleSlider } from '../components/BottleSlider';
 import { getLatestFeeding, getNextFeedingAt } from '../utils/feedingReminder';
 import { DiaryEditor } from '../components/DiaryEditor';
+import { TabletStatusBoard } from '../components/TabletStatusBoard';
+import { DailyMiniChart } from '../components/DailyMiniChart';
+import { findLatest, getDailyTotals } from '../utils/tabletBoard';
 import {
   DIARY_MAX_LENGTH,
   DIARY_ROLE_EMOJI,
@@ -122,6 +125,8 @@ interface DashboardProps {
   refreshing?: boolean;
   onRefresh?: () => void;
   onSetNextFeedingTime: (timestamp: number | null, feedingLogId?: string) => Promise<void>;
+  // 'wide'이면 가로 세 칸 대시보드, 'phone'(기본값)이면 지금의 한 줄 배치입니다.
+  layout?: 'phone' | 'wide';
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ 
@@ -135,15 +140,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
   refreshing,
   onRefresh,
   onSetNextFeedingTime,
+  layout = 'phone',
 }) => {
   const [now, setNow] = useState(Date.now());
   const timedPendingRef = useRef(new Set<TimedType>());
   const editSavingRef = useRef(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    // 넓은 배치는 시계가 있어서 10초마다, 휴대폰은 30초마다 갱신합니다.
+    const timer = setInterval(() => setNow(Date.now()), layout === 'wide' ? 10_000 : 30_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [layout]);
   const dday = getDDay(profile.birthDate);
   const findActiveTimed = (type: TimedType) =>
     logs.find(log => log.type === type && typeof (log as TimedLog).endedAt !== 'number') as TimedLog | undefined;
@@ -176,6 +183,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const todayTimestamp = todayStart.getTime();
 
   const todayLogs = logs.filter(log => log.timestamp >= todayTimestamp);
+
+  // 7일 그래프 값입니다. 10초마다 바뀌는 now는 의존값에 넣지 않고 오늘 자정 시각으로 날이 바뀌는 것만 따라갑니다.
+  const dailyTotals = useMemo(() => getDailyTotals(logs, todayTimestamp), [logs, todayTimestamp]);
 
   // Compute today's statistics
   const totalFormulaMl = todayLogs
@@ -572,266 +582,346 @@ export const Dashboard: React.FC<DashboardProps> = ({
     grey: '회색',
   };
 
-  return (
-    <View style={{ flex: 1 }}>
-      <ScrollView 
-        style={styles.container} 
-        contentContainerStyle={styles.contentContainer}
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={refreshing || false}
-              onRefresh={onRefresh}
-              colors={[COLORS.primary]}
-              tintColor={COLORS.primary}
-            />
-          ) : undefined
-        }
+  // 넓은 배치를 쓰는지 여부입니다. 휴대폰은 아래 값이 모두 기존 styles 그대로입니다.
+  const isWide = layout === 'wide';
+  const sectionHeaderStyle = isWide ? [styles.sectionHeader, styles.sectionHeaderWide] : styles.sectionHeader;
+  const diaryHeaderTitleStyle = isWide
+    ? [styles.sectionHeader, styles.diaryHeaderTitle, styles.sectionHeaderWide]
+    : [styles.sectionHeader, styles.diaryHeaderTitle];
+  const diaryMoreButtonStyle = isWide ? [styles.diaryMoreButton, styles.diaryMoreButtonWide] : styles.diaryMoreButton;
+  const quickActionsContainerStyle = isWide ? styles.quickActionsContainerWide : styles.quickActionsContainer;
+  const quickButtonStyle = isWide ? [styles.quickButton, styles.quickButtonWide] : styles.quickButton;
+  const quickButtonIconStyle = isWide ? [styles.quickButtonIcon, styles.quickButtonIconWide] : styles.quickButtonIcon;
+  const quickButtonTextStyle = isWide ? [styles.quickButtonText, styles.quickButtonTextWide] : styles.quickButtonText;
+  const timedQuickButtonStyle = isWide ? [styles.timedQuickButton, styles.timedQuickButtonWide] : styles.timedQuickButton;
+
+  // 당겨서 새로고침은 휴대폰에서는 홈 전체 스크롤에, 넓은 배치에서는 타임라인 칸에 답니다.
+  const refreshControl = onRefresh ? (
+    <RefreshControl
+      refreshing={refreshing || false}
+      onRefresh={onRefresh}
+      colors={[COLORS.primary]}
+      tintColor={COLORS.primary}
+    />
+  ) : undefined;
+
+  // 홈 화면을 다섯 덩어리로 나눈 JSX입니다. 휴대폰 배치는 이 순서대로 한 ScrollView에 넣고 넓은 배치는 칸마다 나눠 넣습니다.
+  const babyCardSection = (
+    <>
+      {/* Baby Greeting Card (Clickable to edit Profile) */}
+      <TouchableOpacity 
+        style={styles.babyCard} 
+        onPress={() => onNavigate('profile')}
+        activeOpacity={0.8}
       >
-        {/* Baby Greeting Card (Clickable to edit Profile) */}
-        <TouchableOpacity 
-          style={styles.babyCard} 
-          onPress={() => onNavigate('profile')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.babyCardHeader}>
-            <Text style={styles.babyName}>{profile.name}</Text>
-            <View style={styles.ddayBadge}>
-              <Text style={styles.ddayText}>D+{dday}</Text>
-            </View>
+        <View style={styles.babyCardHeader}>
+          <Text style={styles.babyName}>{profile.name}</Text>
+          <View style={styles.ddayBadge}>
+            <Text style={styles.ddayText}>D+{dday}</Text>
           </View>
-          <Text style={styles.currentWeight}>
-            현재 체중: {latestWeight ? `${latestWeight.weightKg}kg` : '기록 없음'}
-          </Text>
-          <Text style={styles.babyBirthDate}>생일: {profile.birthDate}</Text>
-          <Text style={styles.editIndicator}>아기 정보 수정 ›</Text>
+        </View>
+        <Text style={styles.currentWeight}>
+          현재 체중: {latestWeight ? `${latestWeight.weightKg}kg` : '기록 없음'}
+        </Text>
+        <Text style={styles.babyBirthDate}>생일: {profile.birthDate}</Text>
+        <Text style={styles.editIndicator}>아기 정보 수정 ›</Text>
+      </TouchableOpacity>
+    </>
+  );
+
+  const quickActionsSection = (
+    <>
+      {/* Quick Action Logging Buttons */}
+      <Text style={sectionHeaderStyle}>빠른 기록</Text>
+      <View style={quickActionsContainerStyle}>
+        <TouchableOpacity 
+          style={[quickButtonStyle, { backgroundColor: COLORS.primary }]}
+          onPress={() => onNavigate('formula')}
+        >
+          <Text style={quickButtonIconStyle}>🍼</Text>
+          <Text style={quickButtonTextStyle}>수유 기록</Text>
         </TouchableOpacity>
 
-        {/* Quick Action Logging Buttons */}
-        <Text style={styles.sectionHeader}>빠른 기록</Text>
-        <View style={styles.quickActionsContainer}>
-          <TouchableOpacity 
-            style={[styles.quickButton, { backgroundColor: COLORS.primary }]}
-            onPress={() => onNavigate('formula')}
-          >
-            <Text style={styles.quickButtonIcon}>🍼</Text>
-            <Text style={styles.quickButtonText}>수유 기록</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          style={[quickButtonStyle, { backgroundColor: COLORS.bath }]}
+          onPress={() => onNavigate('bath')}
+          accessibilityLabel="목욕 기록 추가"
+        >
+          <Text style={quickButtonIconStyle}>🛁</Text>
+          <Text style={quickButtonTextStyle}>목욕 기록</Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.quickButton, { backgroundColor: COLORS.bath }]}
-            onPress={() => onNavigate('bath')}
-            accessibilityLabel="목욕 기록 추가"
-          >
-            <Text style={styles.quickButtonIcon}>🛁</Text>
-            <Text style={styles.quickButtonText}>목욕 기록</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={[styles.quickButton, { backgroundColor: COLORS.accent }]}
-            onPress={() => onNavigate('diaper')}
-          >
-            <Text style={styles.quickButtonIcon}>💩/💧</Text>
-            <Text style={styles.quickButtonText}>기저귀 기록</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.quickButton, { backgroundColor: '#7C9CBF' }]} onPress={() => onNavigate('weight')}>
-            <Text style={styles.quickButtonIcon}>⚖️</Text>
-            <Text style={styles.quickButtonText}>체중 기록</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.quickButton, { backgroundColor: '#E07A5F' }]} onPress={() => onNavigate('temperature')} accessibilityRole="button" accessibilityLabel="체온 기록 추가">
-            <Text style={styles.quickButtonIcon}>🌡️</Text>
-            <Text style={styles.quickButtonText}>체온 기록</Text>
-          </TouchableOpacity>
-          {TIMED_TYPES.map(type => {
-            const meta = TIMED_META[type];
-            const active = findActiveTimed(type);
-            return (
-              <TouchableOpacity
-                key={type}
-                style={[
-                  styles.timedQuickButton,
-                  { backgroundColor: active ? meta.activeBg : meta.bg, borderColor: active ? meta.activeBorder : meta.border },
-                ]}
-                  onPress={() => handleTimedAction(type)}
-                  disabled={timedPendingRef.current.has(type)}
-                accessibilityLabel={active ? `${meta.endCta} 기록` : `${meta.startCta} 기록`}
-              >
-                <View>
-                  <Text style={styles.timedQuickTitle}>{active ? meta.activeTitle : meta.idleTitle}</Text>
-                  <Text style={styles.timedQuickSub}>{active ? `${formatDuration(getElapsedMinutes(active))} 경과` : meta.idleSub}</Text>
-                </View>
-                <View style={[styles.timedQuickAction, { backgroundColor: meta.color }]}>
-                  <Text style={styles.timedQuickActionText}>{active ? meta.endCta : meta.startCta}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Summary Cards */}
-        <Text style={styles.sectionHeader}>오늘의 기록 요약</Text>
-        <View style={styles.summaryContainer}>
-          {latestFeeding && nextFeedingAt && (
-            <TouchableOpacity style={styles.nextFeedingCard} onPress={openNextFeedingModal}>
+        <TouchableOpacity 
+          style={[quickButtonStyle, { backgroundColor: COLORS.accent }]}
+          onPress={() => onNavigate('diaper')}
+        >
+          <Text style={quickButtonIconStyle}>💩/💧</Text>
+          <Text style={quickButtonTextStyle}>기저귀 기록</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[quickButtonStyle, { backgroundColor: '#7C9CBF' }]} onPress={() => onNavigate('weight')}>
+          <Text style={quickButtonIconStyle}>⚖️</Text>
+          <Text style={quickButtonTextStyle}>체중 기록</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[quickButtonStyle, { backgroundColor: '#E07A5F' }]} onPress={() => onNavigate('temperature')} accessibilityRole="button" accessibilityLabel="체온 기록 추가">
+          <Text style={quickButtonIconStyle}>🌡️</Text>
+          <Text style={quickButtonTextStyle}>체온 기록</Text>
+        </TouchableOpacity>
+        {TIMED_TYPES.map(type => {
+          const meta = TIMED_META[type];
+          const active = findActiveTimed(type);
+          return (
+            <TouchableOpacity
+              key={type}
+              style={[
+                timedQuickButtonStyle,
+                { backgroundColor: active ? meta.activeBg : meta.bg, borderColor: active ? meta.activeBorder : meta.border },
+              ]}
+                onPress={() => handleTimedAction(type)}
+                disabled={timedPendingRef.current.has(type)}
+              accessibilityLabel={active ? `${meta.endCta} 기록` : `${meta.startCta} 기록`}
+            >
               <View>
-                <Text style={styles.nextFeedingTitle}>⏰ 다음 수유</Text>
-                <Text style={styles.nextFeedingSub}>
-                  마지막 {formatTime(latestFeeding.timestamp)} · 터치하여 시간 변경
-                </Text>
+                <Text style={styles.timedQuickTitle}>{active ? meta.activeTitle : meta.idleTitle}</Text>
+                <Text style={styles.timedQuickSub}>{active ? `${formatDuration(getElapsedMinutes(active))} 경과` : meta.idleSub}</Text>
               </View>
-              <View style={styles.nextFeedingRight}>
-                <Text style={styles.nextFeedingTime}>{formatTime(nextFeedingAt)}</Text>
-                <Text style={[styles.nextFeedingRemaining, nextFeedingMinutes !== null && nextFeedingMinutes <= 0 && styles.overdueText]}>
-                  {nextFeedingMinutes !== null && nextFeedingMinutes > 0
-                    ? `${Math.floor(nextFeedingMinutes / 60) > 0 ? `${Math.floor(nextFeedingMinutes / 60)}시간 ` : ''}${nextFeedingMinutes % 60}분 남음`
-                    : '수유 시간이 지났어요'}
-                </Text>
+              <View style={[styles.timedQuickAction, { backgroundColor: meta.color }]}>
+                <Text style={styles.timedQuickActionText}>{active ? meta.endCta : meta.startCta}</Text>
               </View>
             </TouchableOpacity>
-          )}
-          {/* Formula summary */}
-          <TouchableOpacity 
-            style={styles.summaryCard}
-            onPress={() => onNavigate('statistics')}
-          >
-            <Text style={styles.summaryTitle}>🍼 오늘 수유</Text>
-            <Text style={styles.summaryValue}>
-              {totalFormulaMl} <Text style={styles.summaryUnit}>/ {profile.targetFormula}ml</Text>
-            </Text>
-            {/* Custom progress bar */}
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${formulaProgress * 100}%` }]} />
+          );
+        })}
+      </View>
+    </>
+  );
+
+  const summarySection = (
+    <>
+      {/* Summary Cards */}
+      <Text style={styles.sectionHeader}>오늘의 기록 요약</Text>
+      <View style={styles.summaryContainer}>
+        {latestFeeding && nextFeedingAt && (
+          <TouchableOpacity style={styles.nextFeedingCard} onPress={openNextFeedingModal}>
+            <View>
+              <Text style={styles.nextFeedingTitle}>⏰ 다음 수유</Text>
+              <Text style={styles.nextFeedingSub}>
+                마지막 {formatTime(latestFeeding.timestamp)} · 터치하여 시간 변경
+              </Text>
+            </View>
+            <View style={styles.nextFeedingRight}>
+              <Text style={styles.nextFeedingTime}>{formatTime(nextFeedingAt)}</Text>
+              <Text style={[styles.nextFeedingRemaining, nextFeedingMinutes !== null && nextFeedingMinutes <= 0 && styles.overdueText]}>
+                {nextFeedingMinutes !== null && nextFeedingMinutes > 0
+                  ? `${Math.floor(nextFeedingMinutes / 60) > 0 ? `${Math.floor(nextFeedingMinutes / 60)}시간 ` : ''}${nextFeedingMinutes % 60}분 남음`
+                  : '수유 시간이 지났어요'}
+              </Text>
             </View>
           </TouchableOpacity>
-
-          {/* Diaper summary */}
-          <View style={styles.doubleCardRow}>
-            <TouchableOpacity 
-              style={[styles.summaryCard, styles.halfCard, { backgroundColor: COLORS.lightYellow }]}
-              onPress={() => onNavigate('statistics')}
-            >
-              <Text style={styles.summaryTitle}>💩 대변</Text>
-              <Text style={styles.summaryValue}>{totalStools} <Text style={styles.summaryUnit}>회</Text></Text>
-            </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.summaryCard, styles.halfCard, { backgroundColor: COLORS.lightBlue }]}
-              onPress={() => onNavigate('statistics')}
-            >
-              <Text style={styles.summaryTitle}>💧 소변</Text>
-              <Text style={styles.summaryValue}>{totalUrines} <Text style={styles.summaryUnit}>회</Text></Text>
-            </TouchableOpacity>
+        )}
+        {/* Formula summary */}
+        <TouchableOpacity 
+          style={styles.summaryCard}
+          onPress={() => onNavigate('statistics')}
+        >
+          <Text style={styles.summaryTitle}>🍼 오늘 수유</Text>
+          <Text style={styles.summaryValue}>
+            {totalFormulaMl} <Text style={styles.summaryUnit}>/ {profile.targetFormula}ml</Text>
+          </Text>
+          {/* Custom progress bar */}
+          <View style={styles.progressBarBg}>
+            <View style={[styles.progressBarFill, { width: `${formulaProgress * 100}%` }]} />
           </View>
-          <TouchableOpacity
-            style={[styles.summaryCard, { backgroundColor: COLORS.lightMint }]}
+        </TouchableOpacity>
+
+        {/* Diaper summary */}
+        <View style={styles.doubleCardRow}>
+          <TouchableOpacity 
+            style={[styles.summaryCard, styles.halfCard, { backgroundColor: COLORS.lightYellow }]}
             onPress={() => onNavigate('statistics')}
           >
-            <Text style={styles.summaryTitle}>🛁 오늘 목욕</Text>
-            <Text style={styles.summaryValue}>{totalBaths} <Text style={styles.summaryUnit}>회</Text></Text>
+            <Text style={styles.summaryTitle}>💩 대변</Text>
+            <Text style={styles.summaryValue}>{totalStools} <Text style={styles.summaryUnit}>회</Text></Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.summaryCard, styles.halfCard, { backgroundColor: COLORS.lightBlue }]}
+            onPress={() => onNavigate('statistics')}
+          >
+            <Text style={styles.summaryTitle}>💧 소변</Text>
+            <Text style={styles.summaryValue}>{totalUrines} <Text style={styles.summaryUnit}>회</Text></Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity
+          style={[styles.summaryCard, { backgroundColor: COLORS.lightMint }]}
+          onPress={() => onNavigate('statistics')}
+        >
+          <Text style={styles.summaryTitle}>🛁 오늘 목욕</Text>
+          <Text style={styles.summaryValue}>{totalBaths} <Text style={styles.summaryUnit}>회</Text></Text>
+        </TouchableOpacity>
+      </View>
+    </>
+  );
 
-        {/* 오늘의 한 줄 */}
-        <View style={styles.diaryHeaderRow}>
-          <Text style={[styles.sectionHeader, styles.diaryHeaderTitle]}>오늘의 한 줄</Text>
-          <TouchableOpacity onPress={() => onNavigate('diary')} accessibilityRole="button" accessibilityLabel="일기 모아보기" style={styles.diaryMoreButton}>
-            <Text style={styles.diaryMoreText}>모아보기 ›</Text>
+  const diarySection = (
+    <>
+      {/* 오늘의 한 줄 */}
+      <View style={styles.diaryHeaderRow}>
+        <Text style={diaryHeaderTitleStyle}>오늘의 한 줄</Text>
+        <TouchableOpacity onPress={() => onNavigate('diary')} accessibilityRole="button" accessibilityLabel="일기 모아보기" style={diaryMoreButtonStyle}>
+          <Text style={styles.diaryMoreText}>모아보기 ›</Text>
+        </TouchableOpacity>
+      </View>
+      <View style={styles.diaryCard}>
+        {(todayDiary?.entries ?? []).map(entry => {
+          const mine = entry.role === myDiaryRole;
+          return (
+            <TouchableOpacity
+              key={entry.role}
+              style={styles.diaryRow}
+              onPress={() => (mine ? openTodayDiaryEditor() : onNavigate('diary'))}
+              accessibilityRole="button"
+              accessibilityLabel={mine ? '오늘 내 일기 고치기' : `${DIARY_ROLE_LABEL[entry.role]}의 일기 보기`}
+            >
+              <Text style={styles.diaryRowText} numberOfLines={3}>
+                {DIARY_ROLE_EMOJI[entry.role]} {DIARY_ROLE_LABEL[entry.role]}: {diaryText(entry.line)}
+              </Text>
+              {entry.comments.length > 0 && (
+                <Text style={styles.diaryCommentCount}>💬 {entry.comments.length}</Text>
+              )}
+            </TouchableOpacity>
+          );
+        })}
+        {(todayDiary?.entries.length ?? 0) === 0 && (
+          <Text style={styles.diaryEmpty}>아직 오늘의 한 줄이 없어요.</Text>
+        )}
+        {!myDiaryRole ? (
+          <TouchableOpacity style={styles.diaryWriteButton} onPress={() => onNavigate('profile')} accessibilityRole="button">
+            <Text style={styles.diaryWriteText}>프로필에서 아빠·엄마를 먼저 정해 주세요</Text>
           </TouchableOpacity>
-        </View>
-        <View style={styles.diaryCard}>
-          {(todayDiary?.entries ?? []).map(entry => {
-            const mine = entry.role === myDiaryRole;
-            return (
-              <TouchableOpacity
-                key={entry.role}
-                style={styles.diaryRow}
-                onPress={() => (mine ? openTodayDiaryEditor() : onNavigate('diary'))}
-                accessibilityRole="button"
-                accessibilityLabel={mine ? '오늘 내 일기 고치기' : `${DIARY_ROLE_LABEL[entry.role]}의 일기 보기`}
-              >
-                <Text style={styles.diaryRowText} numberOfLines={3}>
-                  {DIARY_ROLE_EMOJI[entry.role]} {DIARY_ROLE_LABEL[entry.role]}: {diaryText(entry.line)}
-                </Text>
-                {entry.comments.length > 0 && (
-                  <Text style={styles.diaryCommentCount}>💬 {entry.comments.length}</Text>
-                )}
-              </TouchableOpacity>
-            );
-          })}
-          {(todayDiary?.entries.length ?? 0) === 0 && (
-            <Text style={styles.diaryEmpty}>아직 오늘의 한 줄이 없어요.</Text>
-          )}
-          {!myDiaryRole ? (
-            <TouchableOpacity style={styles.diaryWriteButton} onPress={() => onNavigate('profile')} accessibilityRole="button">
-              <Text style={styles.diaryWriteText}>프로필에서 아빠·엄마를 먼저 정해 주세요</Text>
-            </TouchableOpacity>
-          ) : !myDiaryEntry ? (
-            <TouchableOpacity style={styles.diaryWriteButton} onPress={openTodayDiaryEditor} accessibilityRole="button">
-              <Text style={styles.diaryWriteText}>오늘 어땠나요? 한 줄 남겨 보세요</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        ) : !myDiaryEntry ? (
+          <TouchableOpacity style={styles.diaryWriteButton} onPress={openTodayDiaryEditor} accessibilityRole="button">
+            <Text style={styles.diaryWriteText}>오늘 어땠나요? 한 줄 남겨 보세요</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </>
+  );
 
-        {/* Chronological History Timeline */}
-        <Text style={styles.sectionHeader}>활동 타임라인</Text>
-        {activityLogs.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🧸</Text>
-            <Text style={styles.emptyText}>아직 기록된 활동이 없습니다.</Text>
-            <Text style={styles.emptySubText}>수유, 기저귀, 목욕 기록을 시작해보세요!</Text>
-          </View>
-        ) : (
-          <View style={styles.timelineContainer}>
-            {Object.keys(groupedLogs).map(day => (
-              <View key={day} style={styles.dayGroup}>
-                <Text style={styles.dayHeader}>{day}</Text>
-                
-                {groupedLogs[day].map((log) => (
-                  <View key={log.id} style={styles.timelineItem}>
-                    {/* Timeline connectors */}
-                    <View style={styles.timelineLeft}>
-                      <Text style={styles.logTime}>{formatTime(log.timestamp)}</Text>
-                      <View style={[styles.logDot, { backgroundColor: getLogDotColor(log.type) }]} />
-                      <View style={styles.timelineLine} />
+  const timelineSection = (
+    <>
+      {/* Chronological History Timeline */}
+      <Text style={sectionHeaderStyle}>활동 타임라인</Text>
+      {activityLogs.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={styles.emptyIcon}>🧸</Text>
+          <Text style={styles.emptyText}>아직 기록된 활동이 없습니다.</Text>
+          <Text style={styles.emptySubText}>수유, 기저귀, 목욕 기록을 시작해보세요!</Text>
+        </View>
+      ) : (
+        <View style={styles.timelineContainer}>
+          {Object.keys(groupedLogs).map(day => (
+            <View key={day} style={styles.dayGroup}>
+              <Text style={styles.dayHeader}>{day}</Text>
+
+              {groupedLogs[day].map((log) => (
+                <View key={log.id} style={styles.timelineItem}>
+                  {/* Timeline connectors */}
+                  <View style={styles.timelineLeft}>
+                    <Text style={styles.logTime}>{formatTime(log.timestamp)}</Text>
+                    <View style={[styles.logDot, { backgroundColor: getLogDotColor(log.type) }]} />
+                    <View style={styles.timelineLine} />
+                  </View>
+
+                  {/* Log Content Card */}
+                  <View style={styles.logCard}>
+                    <View style={styles.logContent}>
+                      {renderLogDesc(log)}
+                      {log.notes ? (
+                        <Text style={styles.logNotes}>📝 {log.notes}</Text>
+                      ) : null}
                     </View>
 
-                    {/* Log Content Card */}
-                    <View style={styles.logCard}>
-                      <View style={styles.logContent}>
-                        {renderLogDesc(log)}
-                        {log.notes ? (
-                          <Text style={styles.logNotes}>📝 {log.notes}</Text>
-                        ) : null}
-                      </View>
-
-                      <View style={styles.logActionButtons}>
-                        <TouchableOpacity 
-                          style={styles.actionButton}
-                          onPress={() => handleEditPress(log)}
-                          accessibilityRole="button" accessibilityLabel={`${formatTime(log.timestamp)} 기록 수정`}
-                        >
-                          <Text style={styles.actionButtonText}>✏️</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity 
-                          style={styles.actionButton}
-                          onPress={() => handleDeletePress(log.id, log.type)}
-                          accessibilityRole="button" accessibilityLabel={`${formatTime(log.timestamp)} 기록 삭제`}
-                        >
-                          <Text style={[styles.actionButtonText, { color: '#FF5252' }]}>✕</Text>
-                        </TouchableOpacity>
-                      </View>
+                    <View style={styles.logActionButtons}>
+                      <TouchableOpacity 
+                        style={styles.actionButton}
+                        onPress={() => handleEditPress(log)}
+                        accessibilityRole="button" accessibilityLabel={`${formatTime(log.timestamp)} 기록 수정`}
+                      >
+                        <Text style={styles.actionButtonText}>✏️</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity 
+                        style={styles.actionButton}
+                        onPress={() => handleDeletePress(log.id, log.type)}
+                        accessibilityRole="button" accessibilityLabel={`${formatTime(log.timestamp)} 기록 삭제`}
+                      >
+                        <Text style={[styles.actionButtonText, { color: '#FF5252' }]}>✕</Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
-                ))}
-              </View>
-            ))}
-            {activityLogs.length > visibleLogs.length && (
-              <TouchableOpacity onPress={() => setVisibleCount(count => count + 60)} accessibilityRole="button" style={{ paddingVertical: 16 }}>
-                <Text style={styles.timelineLimitText}>이전 기록 더 보기 · {visibleLogs.length} / {activityLogs.length}건</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
+                </View>
+              ))}
+            </View>
+          ))}
+          {activityLogs.length > visibleLogs.length && (
+            <TouchableOpacity onPress={() => setVisibleCount(count => count + 60)} accessibilityRole="button" style={{ paddingVertical: 16 }}>
+              <Text style={styles.timelineLimitText}>이전 기록 더 보기 · {visibleLogs.length} / {activityLogs.length}건</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+    </>
+  );
+
+  const phoneLayout = (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contentContainer}
+      refreshControl={refreshControl}
+    >
+      {babyCardSection}
+      {quickActionsSection}
+      {summarySection}
+      {diarySection}
+      {timelineSection}
+    </ScrollView>
+  );
+
+  const activeTimedItems = isWide ? TIMED_TYPES.flatMap(type => {
+    const active = findActiveTimed(type);
+    if (!active) return [];
+    const meta = TIMED_META[type];
+    return [{ key: type, title: meta.activeTitle, color: meta.color, elapsedText: formatDuration(getElapsedMinutes(active)) }];
+  }) : [];
+  const latestDiaperLog = isWide ? findLatest(logs, ['stool', 'urine']) : undefined;
+
+  const wideLayout = (
+    <View style={styles.wideContainer}>
+      <ScrollView style={[styles.wideColumn, { flex: 1.15 }]} contentContainerStyle={styles.wideColumnContent}>
+        <TabletStatusBoard
+          now={now}
+          babyName={profile.name}
+          dday={dday}
+          latestFeeding={latestFeeding ? { timestamp: latestFeeding.timestamp, amountMl: latestFeeding.amount } : undefined}
+          nextFeedingAt={nextFeedingAt}
+          nextFeedingMinutes={nextFeedingMinutes}
+          onPressNextFeeding={openNextFeedingModal}
+          activeTimed={activeTimedItems}
+          latestDiaper={latestDiaperLog ? { timestamp: latestDiaperLog.timestamp, kind: latestDiaperLog.type === 'stool' ? 'stool' : 'urine' } : undefined}
+          today={{ formulaMl: totalFormulaMl, targetMl: profile.targetFormula, stools: totalStools, urines: totalUrines, baths: totalBaths }}
+        />
       </ScrollView>
+      <ScrollView style={[styles.wideColumn, { flex: 1 }]} contentContainerStyle={styles.wideColumnContent}>
+        <View>{quickActionsSection}</View>
+        <DailyMiniChart days={dailyTotals} onPress={() => onNavigate('statistics')} />
+        <View>{diarySection}</View>
+      </ScrollView>
+      <ScrollView style={[styles.wideColumn, { flex: 1.1 }]} contentContainerStyle={styles.wideColumnContent} refreshControl={refreshControl}>
+        {timelineSection}
+      </ScrollView>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      {isWide ? wideLayout : phoneLayout}
 
       <Modal visible={showNextFeedingModal} transparent animationType="fade" onRequestClose={() => setShowNextFeedingModal(false)}>
         <KeyboardAvoidingView style={styles.nextTimeModalOverlay} behavior="padding">
@@ -1390,6 +1480,44 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  // 넓은 배치(태블릿 가로) 전용 스타일입니다. 위의 휴대폰 스타일 위에 덮어씁니다.
+  wideContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 16,
+    backgroundColor: COLORS.background,
+  },
+  wideColumn: {
+    backgroundColor: 'transparent',
+  },
+  wideColumnContent: {
+    padding: 16,
+    gap: 16,
+  },
+  sectionHeaderWide: {
+    marginTop: 0,
+  },
+  diaryMoreButtonWide: {
+    marginTop: 0,
+  },
+  quickActionsContainerWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickButtonWide: {
+    flexBasis: '48%',
+    minHeight: 96,
+  },
+  quickButtonIconWide: {
+    fontSize: 34,
+  },
+  quickButtonTextWide: {
+    fontSize: 17,
+  },
+  timedQuickButtonWide: {
+    minHeight: 80,
   },
   timedQuickTitle: { color: COLORS.text, fontWeight: 'bold', fontSize: 15 },
   timedQuickSub: { color: COLORS.textMuted, fontSize: 11, marginTop: 3 },
