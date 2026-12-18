@@ -1104,7 +1104,7 @@ export const Profile: React.FC<ProfileProps> = ({
             <View style={styles.reminderText}>
               <Text style={styles.backupTitle}>📺 태블릿 대시보드</Text>
               <Text style={[styles.backupDesc, styles.partnerNoMargin]}>
-                태블릿을 가로로 두면 홈이 대시보드로 바뀌어요. 켜 두면 대시보드를 보는 동안 화면이 꺼지지 않아요.
+                태블릿에서는 홈이 큰 글씨 대시보드로 바뀌어요. 켜 두면 대시보드를 보는 동안 화면이 꺼지지 않아요.
               </Text>
             </View>
             <Switch
