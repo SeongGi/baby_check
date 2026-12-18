@@ -36,7 +36,7 @@ import { shouldAlertOnRefresh, shouldStartPolling } from './src/database/migrati
 import { ensureFeedingReminderPermission, refreshFeedingReminder } from './src/utils/feedingReminder';
 import { createDeviceTokenChangeGate, loadPartnerPushSettings, reconcilePartnerPush } from './src/utils/partnerPush';
 import { getPartnerPushDeps } from './src/utils/partnerPushDeps';
-import { isWideDashboard } from './src/utils/layout';
+import { getDashboardLayout } from './src/utils/layout';
 import { Dashboard } from './src/screens/Dashboard';
 import { LogFormula } from './src/screens/LogFormula';
 import { LogDiaper } from './src/screens/LogDiaper';
@@ -103,9 +103,11 @@ function MainApp() {
   // 앱이 지금 앞에 있는지 나타냅니다. 화면 꺼짐 방지는 앞에 있을 때만 켭니다.
   // 시작 직후 값이 'unknown'일 수 있어 내려간 상태로 확인될 때만 앞에 없다고 봅니다.
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-  // 가로 폭이 넓은 가로 화면이면 홈을 세 칸 대시보드로 그립니다.
+  // 태블릿이면 홈을 대시보드로 그립니다.
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const wide = isWideDashboard(windowWidth, windowHeight);
+  // phone은 기존 배치, wide는 가로 태블릿의 세 칸, tall은 그 밖의 태블릿(세로)의 한 줄 대시보드입니다.
+  const dashboardLayout = getDashboardLayout(windowWidth, windowHeight);
+  const wide = dashboardLayout !== 'phone';
   // 화면 꺼짐 방지 설정입니다. null은 아직 읽지 않은 상태입니다.
   const [keepAwakeEnabled, setKeepAwakeEnabled] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -1026,7 +1028,7 @@ function MainApp() {
                 nextFeedingForLogId: timestamp ? feedingLogId : undefined,
               });
             }}
-            layout={wide ? 'wide' : 'phone'}
+            layout={dashboardLayout}
           />
         );
       case 'formula':

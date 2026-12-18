@@ -125,8 +125,8 @@ interface DashboardProps {
   refreshing?: boolean;
   onRefresh?: () => void;
   onSetNextFeedingTime: (timestamp: number | null, feedingLogId?: string) => Promise<void>;
-  // 'wide'이면 가로 세 칸 대시보드, 'phone'(기본값)이면 지금의 한 줄 배치입니다.
-  layout?: 'phone' | 'wide';
+  // 'wide'이면 가로 세 칸 대시보드, 'tall'이면 큰 상태판 아래로 쌓는 태블릿 세로 배치, 'phone'(기본값)이면 지금의 한 줄 배치입니다.
+  layout?: 'phone' | 'wide' | 'tall';
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ 
@@ -148,7 +148,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   useEffect(() => {
     // 넓은 배치는 시계가 있어서 10초마다, 휴대폰은 30초마다 갱신합니다.
-    const timer = setInterval(() => setNow(Date.now()), layout === 'wide' ? 10_000 : 30_000);
+    const timer = setInterval(() => setNow(Date.now()), layout !== 'phone' ? 10_000 : 30_000);
     return () => clearInterval(timer);
   }, [layout]);
   const dday = getDDay(profile.birthDate);
@@ -583,17 +583,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
   };
 
   // 넓은 배치를 쓰는지 여부입니다. 휴대폰은 아래 값이 모두 기존 styles 그대로입니다.
-  const isWide = layout === 'wide';
-  const sectionHeaderStyle = isWide ? [styles.sectionHeader, styles.sectionHeaderWide] : styles.sectionHeader;
-  const diaryHeaderTitleStyle = isWide
+  // 태블릿(wide와 tall)은 큰 버튼과 상태판 스타일을 함께 씁니다. 세 칸으로 나누는지만 다릅니다.
+  const isTablet = layout !== 'phone';
+  // 세 칸 배치에서 상태판 칸의 크기입니다. 상태판이 이 크기에 맞춰 글씨를 조절합니다.
+  const [boardBox, setBoardBox] = useState<{ width: number; height: number } | null>(null);
+  const isThreeColumn = layout === 'wide';
+  const sectionHeaderStyle = isTablet ? [styles.sectionHeader, styles.sectionHeaderWide] : styles.sectionHeader;
+  const diaryHeaderTitleStyle = isTablet
     ? [styles.sectionHeader, styles.diaryHeaderTitle, styles.sectionHeaderWide]
     : [styles.sectionHeader, styles.diaryHeaderTitle];
-  const diaryMoreButtonStyle = isWide ? [styles.diaryMoreButton, styles.diaryMoreButtonWide] : styles.diaryMoreButton;
-  const quickActionsContainerStyle = isWide ? styles.quickActionsContainerWide : styles.quickActionsContainer;
-  const quickButtonStyle = isWide ? [styles.quickButton, styles.quickButtonWide] : styles.quickButton;
-  const quickButtonIconStyle = isWide ? [styles.quickButtonIcon, styles.quickButtonIconWide] : styles.quickButtonIcon;
-  const quickButtonTextStyle = isWide ? [styles.quickButtonText, styles.quickButtonTextWide] : styles.quickButtonText;
-  const timedQuickButtonStyle = isWide ? [styles.timedQuickButton, styles.timedQuickButtonWide] : styles.timedQuickButton;
+  const diaryMoreButtonStyle = isTablet ? [styles.diaryMoreButton, styles.diaryMoreButtonWide] : styles.diaryMoreButton;
+  const quickActionsContainerStyle = isTablet ? styles.quickActionsContainerWide : styles.quickActionsContainer;
+  const quickButtonStyle = isTablet ? [styles.quickButton, styles.quickButtonWide] : styles.quickButton;
+  const quickButtonIconStyle = isTablet ? [styles.quickButtonIcon, styles.quickButtonIconWide] : styles.quickButtonIcon;
+  const quickButtonTextStyle = isTablet ? [styles.quickButtonText, styles.quickButtonTextWide] : styles.quickButtonText;
+  const timedQuickButtonStyle = isTablet ? [styles.timedQuickButton, styles.timedQuickButtonWide] : styles.timedQuickButton;
 
   // 당겨서 새로고침은 휴대폰에서는 홈 전체 스크롤에, 넓은 배치에서는 타임라인 칸에 답니다.
   const refreshControl = onRefresh ? (
@@ -884,44 +888,69 @@ export const Dashboard: React.FC<DashboardProps> = ({
     </ScrollView>
   );
 
-  const activeTimedItems = isWide ? TIMED_TYPES.flatMap(type => {
+  const activeTimedItems = isTablet ? TIMED_TYPES.flatMap(type => {
     const active = findActiveTimed(type);
     if (!active) return [];
     const meta = TIMED_META[type];
     return [{ key: type, title: meta.activeTitle, color: meta.color, elapsedText: formatDuration(getElapsedMinutes(active)) }];
   }) : [];
-  const latestDiaperLog = isWide ? findLatest(logs, ['stool', 'urine']) : undefined;
+  const latestDiaperLog = isTablet ? findLatest(logs, ['stool', 'urine']) : undefined;
 
+  const statusBoard = (
+    <TabletStatusBoard
+      now={now}
+      babyName={profile.name}
+      dday={dday}
+      latestFeeding={latestFeeding ? { timestamp: latestFeeding.timestamp, amountMl: latestFeeding.amount } : undefined}
+      nextFeedingAt={nextFeedingAt}
+      nextFeedingMinutes={nextFeedingMinutes}
+      onPressNextFeeding={openNextFeedingModal}
+      activeTimed={activeTimedItems}
+      latestDiaper={latestDiaperLog ? { timestamp: latestDiaperLog.timestamp, kind: latestDiaperLog.type === 'stool' ? 'stool' : 'urine' } : undefined}
+      today={{ formulaMl: totalFormulaMl, targetMl: profile.targetFormula, stools: totalStools, urines: totalUrines, baths: totalBaths }}
+      fit={isThreeColumn ? boardBox : null}
+    />
+  );
+
+  // 태블릿을 가로로 둔 세 칸 배치입니다. 상태판 칸을 가장 넓게 잡아 글씨를 크게 키웁니다.
   const wideLayout = (
     <View style={styles.wideContainer}>
-      <ScrollView style={[styles.wideColumn, { flex: 1.15 }]} contentContainerStyle={styles.wideColumnContent}>
-        <TabletStatusBoard
-          now={now}
-          babyName={profile.name}
-          dday={dday}
-          latestFeeding={latestFeeding ? { timestamp: latestFeeding.timestamp, amountMl: latestFeeding.amount } : undefined}
-          nextFeedingAt={nextFeedingAt}
-          nextFeedingMinutes={nextFeedingMinutes}
-          onPressNextFeeding={openNextFeedingModal}
-          activeTimed={activeTimedItems}
-          latestDiaper={latestDiaperLog ? { timestamp: latestDiaperLog.timestamp, kind: latestDiaperLog.type === 'stool' ? 'stool' : 'urine' } : undefined}
-          today={{ formulaMl: totalFormulaMl, targetMl: profile.targetFormula, stools: totalStools, urines: totalUrines, baths: totalBaths }}
-        />
+      <ScrollView
+        style={[styles.wideColumn, { flex: 1.6 }]}
+        contentContainerStyle={styles.wideColumnContent}
+        onLayout={event => setBoardBox({ width: event.nativeEvent.layout.width - 32, height: event.nativeEvent.layout.height - 32 })}
+      >
+        {statusBoard}
       </ScrollView>
-      <ScrollView style={[styles.wideColumn, { flex: 1 }]} contentContainerStyle={styles.wideColumnContent}>
+      <ScrollView style={[styles.wideColumn, { flex: 1.2 }]} contentContainerStyle={styles.wideColumnContent}>
         <View>{quickActionsSection}</View>
         <DailyMiniChart days={dailyTotals} onPress={() => onNavigate('statistics')} />
         <View>{diarySection}</View>
       </ScrollView>
-      <ScrollView style={[styles.wideColumn, { flex: 1.1 }]} contentContainerStyle={styles.wideColumnContent} refreshControl={refreshControl}>
+      <ScrollView style={[styles.wideColumn, { flex: 1 }]} contentContainerStyle={styles.wideColumnContent} refreshControl={refreshControl}>
         {timelineSection}
       </ScrollView>
     </View>
   );
 
+  // 태블릿을 세로로 들었을 때는 큰 상태판 아래로 기록 버튼, 그래프, 한 줄 일기, 타임라인을 쌓습니다.
+  const tallLayout = (
+    <ScrollView
+      style={styles.wideColumn}
+      contentContainerStyle={[styles.wideColumnContent, styles.tallColumnContent]}
+      refreshControl={refreshControl}
+    >
+      {statusBoard}
+      <View>{quickActionsSection}</View>
+      <DailyMiniChart days={dailyTotals} onPress={() => onNavigate('statistics')} />
+      <View>{diarySection}</View>
+      <View>{timelineSection}</View>
+    </ScrollView>
+  );
+
   return (
     <View style={{ flex: 1 }}>
-      {isWide ? wideLayout : phoneLayout}
+      {isThreeColumn ? wideLayout : isTablet ? tallLayout : phoneLayout}
 
       <Modal visible={showNextFeedingModal} transparent animationType="fade" onRequestClose={() => setShowNextFeedingModal(false)}>
         <KeyboardAvoidingView style={styles.nextTimeModalOverlay} behavior="padding">
@@ -989,7 +1018,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             style={styles.modalOverlay}
             behavior="padding"
           >
-            <View style={isWide ? [styles.modalContent, styles.modalContentWide] : styles.modalContent}>
+            <View style={isTablet ? [styles.modalContent, styles.modalContentWide] : styles.modalContent}>
               {/* Modal Header */}
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>기록 수정 ({isTimedType(editingLog.type) ? TIMED_META[editingLog.type].modalTitleWord : editingLog.type === 'formula' ? '수유' : editingLog.type === 'stool' ? '대변' : editingLog.type === 'bath' ? '목욕' : editingLog.type === 'weight' ? '체중' : editingLog.type === 'temperature' ? '체온' : '소변'})</Text>
@@ -998,7 +1027,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <KeyboardAwareScrollView containerStyle={isWide ? [styles.modalScrollContainer, styles.modalScrollContainerWide] : styles.modalScrollContainer} style={styles.modalScrollView} showsVerticalScrollIndicator={false}>
+              <KeyboardAwareScrollView containerStyle={isTablet ? [styles.modalScrollContainer, styles.modalScrollContainerWide] : styles.modalScrollContainer} style={styles.modalScrollView} showsVerticalScrollIndicator={false}>
                 {/* 1. Time edit section */}
                 <View style={styles.modalSection}>
                   <Text style={styles.modalSectionTitle}>{isTimedType(editingLog.type) ? TIMED_META[editingLog.type].startSectionTitle : '⏰ 시간 설정'}</Text>
@@ -1490,6 +1519,12 @@ const styles = StyleSheet.create({
   wideColumn: {
     backgroundColor: 'transparent',
   },
+  // 세로 태블릿은 한 칸이라 가운데에 두고 지나치게 늘어나지 않게 폭을 제한합니다.
+  tallColumnContent: {
+    width: '100%',
+    maxWidth: 820,
+    alignSelf: 'center',
+  },
   wideColumnContent: {
     padding: 16,
     gap: 16,
@@ -1505,9 +1540,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
+  // 칸이 좁아도 글자가 줄바꿈되지 않도록 아이콘을 위에, 글자를 아래에 놓습니다.
   quickButtonWide: {
     flexBasis: '48%',
     minHeight: 96,
+    flexDirection: 'column',
+    gap: 2,
+    paddingVertical: 12,
   },
   quickButtonIconWide: {
     fontSize: 34,

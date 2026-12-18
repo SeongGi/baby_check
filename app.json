@@ -2,7 +2,7 @@
   "expo": {
     "name": "아기기록",
     "slug": "baby_check",
-    "version": "1.8.5",
+    "version": "1.8.6",
     "scheme": "babycheck",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,7 +26,7 @@
     },
     "android": {
       "package": "com.seonggi.babycheck",
-      "versionCode": 33,
+      "versionCode": 34,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",

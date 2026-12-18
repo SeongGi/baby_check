@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { formatAgo, formatBoardDate, findLatest, getDailyTotals } from '../src/utils/tabletBoard.ts';
-import { isWideDashboard, WIDE_DASHBOARD_MIN_WIDTH } from '../src/utils/layout.ts';
+import { isWideDashboard, getDashboardLayout, WIDE_DASHBOARD_MIN_WIDTH } from '../src/utils/layout.ts';
 
 // 로컬 시간대 기준으로 고정한 현재 시각입니다. 2026-11-27 15:00
 const NOW = new Date(2026, 10, 27, 15, 0).getTime();
@@ -132,6 +132,19 @@ test('15. 자정에 서머타임이 바뀌는 시간대에서도 날짜 칸이 �
     const expected = new Date(prev.getFullYear(), prev.getMonth(), prev.getDate() + 1).getTime();
     assert.equal(days[index].start, expected);
   }
+});
+
+test('16. 화면 크기로 휴대폰, 가로 태블릿, 세로 태블릿 배치를 고릅니다', () => {
+  assert.equal(getDashboardLayout(390, 844), 'phone');
+  assert.equal(getDashboardLayout(844, 390), 'phone'); // 휴대폰 가로
+  assert.equal(getDashboardLayout(599, 1000), 'phone'); // 짧은 변이 600 미만
+  assert.equal(getDashboardLayout(1280, 800), 'wide');
+  assert.equal(getDashboardLayout(900, 600), 'wide');
+  assert.equal(getDashboardLayout(800, 1280), 'tall'); // 태블릿 세로
+  assert.equal(getDashboardLayout(600, 1024), 'tall');
+  assert.equal(getDashboardLayout(880, 1100), 'tall'); // 펼친 폴드 세로
+  assert.equal(getDashboardLayout(800, 700), 'tall'); // 폭이 900 미만인 가로
+  assert.equal(getDashboardLayout(1000, 1000), 'tall'); // 정사각형
 });
 
 let failed = 0;
