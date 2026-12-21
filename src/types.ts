@@ -1,4 +1,4 @@
-export type LogType = 'formula' | 'urine' | 'stool' | 'bath' | 'weight' | 'temperature' | 'sleep' | 'tummyTime' | 'play' | 'diary' | 'diaryComment';
+export type LogType = 'formula' | 'urine' | 'stool' | 'bath' | 'weight' | 'temperature' | 'sleep' | 'tummyTime' | 'play' | 'babyFood' | 'diary' | 'diaryComment';
 
 export interface BaseLog {
   id: string;
@@ -76,6 +76,18 @@ export interface PlayLog extends BaseLog {
   endedAt?: number;
 }
 
+export type BabyFoodReaction = 'good' | 'normal' | 'refused';
+export type BabyFoodUnit = 'g' | 'ml';
+
+export interface BabyFoodLog extends BaseLog {
+  type: 'babyFood';
+  menu: string; // 앞뒤 공백을 지운 1~40자(코드 포인트 기준)
+  amount?: number; // 0 초과 2000 이하이고 소수 첫째 자리까지. 없으면 양을 적지 않은 기록
+  unit?: BabyFoodUnit; // amount가 있을 때만 둡니다. 없으면 'g'로 읽습니다
+  reaction?: BabyFoodReaction;
+  allergy?: boolean; // 알레르기 반응이 의심될 때만 true로 두고 아니면 칸을 뺍니다
+}
+
 // ────────────── 한줄 육아일기와 댓글 ──────────────
 // 일기와 댓글은 기존 기록 목록(logs)에 새 종류로 함께 담겨 동기화·백업·삭제 표식을 그대로 물려받습니다.
 // 본문은 notes 칸에 담아, 이미 설치된 1.8.0 앱에서도 "📝 본문"으로 보이고 멈추지 않습니다.
@@ -99,7 +111,7 @@ export interface DiaryCommentLog extends BaseLog {
 /** 일기와 댓글은 "활동"이 아니므로 활동 타임라인·통계·위젯 계산에서 거를 때 씁니다. */
 export const isDiaryType = (type: string): boolean => type === 'diary' || type === 'diaryComment';
 
-export type BabyLogEntry = FormulaLog | UrineLog | StoolLog | BathLog | WeightLog | TemperatureLog | SleepLog | TummyTimeLog | PlayLog | DiaryLog | DiaryCommentLog;
+export type BabyLogEntry = FormulaLog | UrineLog | StoolLog | BathLog | WeightLog | TemperatureLog | SleepLog | TummyTimeLog | PlayLog | BabyFoodLog | DiaryLog | DiaryCommentLog;
 
 export interface BabyProfile {
   name: string;

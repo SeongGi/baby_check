@@ -1,6 +1,6 @@
 {
   "name": "baby_check",
-  "version": "1.8.6",
+  "version": "1.8.7",
   "main": "index.ts",
   "dependencies": {
     "@expo/ui": "~56.0.26",
@@ -44,6 +44,7 @@
     "test:permission": "node tests/permissionNotice.mjs",
     "test:partner-push": "node tests/partnerPush.mjs",
     "test:weekly-cards": "node tests/weeklyCards.mjs",
+    "test:baby-food": "node tests/babyFood.mjs",
     "test:tablet": "node tests/tabletBoard.mjs && node tests/tabletRotationPlugin.mjs"
   },
   "private": true

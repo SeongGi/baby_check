@@ -12,7 +12,8 @@ import {
   Platform,
   RefreshControl
 } from 'react-native';
-import { BabyLogEntry, BabyProfile, FormulaLog, StoolLog, MilkTemperature, FeedingType, StoolColor, StoolConsistency, StoolAmount, BathLog, BathType, WeightLog, TemperatureLog, SleepLog, TummyTimeLog, PlayLog } from '../types';
+import { BabyLogEntry, BabyProfile, FormulaLog, StoolLog, MilkTemperature, FeedingType, StoolColor, StoolConsistency, StoolAmount, BathLog, BathType, WeightLog, TemperatureLog, SleepLog, TummyTimeLog, PlayLog, BabyFoodLog, BabyFoodReaction, BabyFoodUnit } from '../types';
+import { BABY_FOOD_COLOR, BABY_FOOD_REACTION_LABEL, babyFoodEditState, babyFoodSubtitle, buildBabyFoodEdit, formatBabyFoodAmount } from '../utils/babyFood';
 import { COLORS } from '../theme/colors';
 import { KeyboardAwareScrollView } from '../components/KeyboardAwareScrollView';
 import { getDDay, formatTime, getRelativeDateString, formatDateTime } from '../utils/date';
@@ -120,7 +121,7 @@ interface DashboardProps {
   onAddLog: (log: Omit<BabyLogEntry, 'id'>) => Promise<unknown>;
   onDeleteLog: (id: string) => Promise<void>;
   onUpdateLog: (log: BabyLogEntry) => Promise<boolean>;
-  onNavigate: (screen: 'dashboard' | 'formula' | 'diaper' | 'bath' | 'weight' | 'temperature' | 'statistics' | 'profile' | 'diary') => void;
+  onNavigate: (screen: 'dashboard' | 'formula' | 'diaper' | 'bath' | 'weight' | 'temperature' | 'babyFood' | 'statistics' | 'profile' | 'diary') => void;
   onSaveDiaryLine: (date: string, text: string, targetId: string | null) => Promise<boolean>;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -254,6 +255,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [editWeight, setEditWeight] = useState('');
   const [editBodyTemp, setEditBodyTemp] = useState('');
 
+  // 이유식 edit states
+  const [editFoodMenu, setEditFoodMenu] = useState('');
+  const [editFoodAmount, setEditFoodAmount] = useState('');
+  const [editFoodUnit, setEditFoodUnit] = useState<BabyFoodUnit>('g');
+  const [editFoodReaction, setEditFoodReaction] = useState<BabyFoodReaction | undefined>(undefined);
+  const [editFoodAllergy, setEditFoodAllergy] = useState(false);
+
   // Time state inputs
   const [editHour, setEditHour] = useState('0');
   const [editMin, setEditMin] = useState('0');
@@ -297,6 +305,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
       setEditWeight(String(log.weightKg));
     } else if (log.type === 'temperature') {
       setEditBodyTemp(String(log.temperatureC));
+    } else if (log.type === 'babyFood') {
+      const foodState = babyFoodEditState(log);
+      setEditFoodMenu(foodState.menu);
+      setEditFoodAmount(foodState.amountText);
+      setEditFoodUnit(foodState.unit);
+      setEditFoodReaction(foodState.reaction);
+      setEditFoodAllergy(foodState.allergy);
     }
   };
 
@@ -404,6 +419,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
       }
       const temperatureC = Math.round(parsed * 10) / 10; // 소수 첫째 자리로 반올림
       updatedLog = { ...updatedLog, temperatureC } as TemperatureLog;
+    } else if (editingLog.type === 'babyFood') {
+      const built = buildBabyFoodEdit(updatedLog as BabyFoodLog, { menu: editFoodMenu, amountText: editFoodAmount, unit: editFoodUnit, reaction: editFoodReaction, allergy: editFoodAllergy });
+      if (!built.ok) {
+        Alert.alert('이유식 확인', built.message);
+        return;
+      }
+      updatedLog = built.log;
     } else if (isTimedType(editingLog.type)) {
       if (editEndedAt !== undefined && editEndedAt <= editTimestamp) {
         Alert.alert('시간 확인', '종료 시간은 시작 시간보다 늦어야 해요.');
@@ -428,7 +450,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   const handleDeletePress = (id: string, logType: string) => {
     const typeKorean = isTimedType(logType) ? TIMED_META[logType].label
-      : logType === 'formula' ? '수유' : logType === 'stool' ? '대변' : logType === 'bath' ? '목욕' : logType === 'weight' ? '체중' : logType === 'temperature' ? '체온' : '소변';
+      : logType === 'formula' ? '수유' : logType === 'stool' ? '대변' : logType === 'bath' ? '목욕' : logType === 'weight' ? '체중' : logType === 'temperature' ? '체온' : logType === 'babyFood' ? '이유식' : '소변';
     Alert.alert(
       '기록 삭제',
       `이 ${typeKorean} 기록을 삭제하시겠습니까?`,
@@ -523,6 +545,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <Text style={styles.logDescSub}>건강 기록</Text>
           </View>
         );
+      case 'babyFood': {
+        const foodAmount = formatBabyFoodAmount(log);
+        return (
+          <View>
+            <Text style={styles.logDescTitle}>이유식 🥣 <Text style={[styles.logHighlight, { color: BABY_FOOD_COLOR }]}>{log.menu}</Text>{foodAmount ? ` ${foodAmount}` : ''}</Text>
+            <Text style={[styles.logDescSub, log.allergy === true && { color: COLORS.danger }]}>{babyFoodSubtitle(log)}</Text>
+          </View>
+        );
+      }
       case 'sleep':
       case 'tummyTime':
       case 'play': {
@@ -545,6 +576,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     if (type === 'bath') return COLORS.bath;
     if (type === 'weight') return '#7C9CBF';
     if (type === 'temperature') return '#E07A5F';
+    if (type === 'babyFood') return BABY_FOOD_COLOR;
     if (isTimedType(type)) return TIMED_META[type].color;
     return COLORS.secondary;
   };
@@ -669,6 +701,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <TouchableOpacity style={[quickButtonStyle, { backgroundColor: '#E07A5F' }]} onPress={() => onNavigate('temperature')} accessibilityRole="button" accessibilityLabel="체온 기록 추가">
           <Text style={quickButtonIconStyle}>🌡️</Text>
           <Text style={quickButtonTextStyle}>체온 기록</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[quickButtonStyle, { backgroundColor: BABY_FOOD_COLOR }]} onPress={() => onNavigate('babyFood')} accessibilityRole="button" accessibilityLabel="이유식 기록 추가">
+          <Text style={quickButtonIconStyle}>🥣</Text>
+          <Text style={quickButtonTextStyle}>이유식 기록</Text>
         </TouchableOpacity>
         {TIMED_TYPES.map(type => {
           const meta = TIMED_META[type];
@@ -1021,7 +1057,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <View style={isTablet ? [styles.modalContent, styles.modalContentWide] : styles.modalContent}>
               {/* Modal Header */}
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>기록 수정 ({isTimedType(editingLog.type) ? TIMED_META[editingLog.type].modalTitleWord : editingLog.type === 'formula' ? '수유' : editingLog.type === 'stool' ? '대변' : editingLog.type === 'bath' ? '목욕' : editingLog.type === 'weight' ? '체중' : editingLog.type === 'temperature' ? '체온' : '소변'})</Text>
+                <Text style={styles.modalTitle}>기록 수정 ({isTimedType(editingLog.type) ? TIMED_META[editingLog.type].modalTitleWord : editingLog.type === 'formula' ? '수유' : editingLog.type === 'stool' ? '대변' : editingLog.type === 'bath' ? '목욕' : editingLog.type === 'weight' ? '체중' : editingLog.type === 'temperature' ? '체온' : editingLog.type === 'babyFood' ? '이유식' : '소변'})</Text>
                 <TouchableOpacity onPress={() => setEditingLog(null)} style={styles.modalCloseButton}>
                   <Text style={styles.modalCloseText}>✕</Text>
                 </TouchableOpacity>
@@ -1296,6 +1332,45 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <View style={styles.modalSection}>
                     <Text style={styles.modalSectionTitle}>🌡️ 체온</Text>
                     <TextInput style={styles.modalNotesInput} value={editBodyTemp} onChangeText={value => setEditBodyTemp(value.replace(/[^0-9.,]/g, ''))} keyboardType="decimal-pad" placeholder="예: 36.8" />
+                  </View>
+                )}
+
+                {editingLog.type === 'babyFood' && (
+                  <View style={styles.modalSection}>
+                    <Text style={styles.modalSectionTitle}>🥣 이유식</Text>
+                    <Text style={styles.modalSubLabel}>메뉴</Text>
+                    <TextInput style={[styles.modalNotesInput, { minHeight: 0, marginBottom: 12 }]} value={editFoodMenu} onChangeText={setEditFoodMenu} placeholder="예: 소고기 애호박 죽" placeholderTextColor={COLORS.textMuted} />
+                    <Text style={styles.modalSubLabel}>먹은 양 (선택)</Text>
+                    <TextInput style={[styles.modalNotesInput, { minHeight: 0, marginBottom: 8 }]} value={editFoodAmount} onChangeText={value => setEditFoodAmount(value.replace(/[^0-9.,]/g, ''))} keyboardType="decimal-pad" placeholder="예: 50" placeholderTextColor={COLORS.textMuted} />
+                    <View style={[styles.modalSelectorRow, { justifyContent: 'flex-start', gap: 8 }]}>
+                      {(['g', 'ml'] as BabyFoodUnit[]).map(option => {
+                        const isSelected = editFoodUnit === option;
+                        return (
+                          <TouchableOpacity key={option} style={[styles.modalSelectorBtn, isSelected && styles.modalSelectorBtnActive]} onPress={() => setEditFoodUnit(option)} accessibilityRole="button" accessibilityLabel={option === 'g' ? '그램' : '밀리리터'} accessibilityState={{ selected: isSelected }}>
+                            <Text style={[styles.modalSelectorBtnText, isSelected && styles.modalSelectorBtnTextActive]}>{option}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    <Text style={[styles.modalSubLabel, { marginTop: 6 }]}>반응 (선택)</Text>
+                    <View style={styles.modalSelectorRow}>
+                      {(['good', 'normal', 'refused'] as BabyFoodReaction[]).map(option => {
+                        const isSelected = editFoodReaction === option;
+                        return (
+                          <TouchableOpacity key={option} style={[styles.modalSelectorBtn, isSelected && styles.modalSelectorBtnActive]} onPress={() => setEditFoodReaction(isSelected ? undefined : option)}>
+                            <Text style={[styles.modalSelectorBtnText, isSelected && styles.modalSelectorBtnTextActive]}>{BABY_FOOD_REACTION_LABEL[option]}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.modalSelectorBtn, { flex: 0, flexBasis: 'auto', marginTop: 6 }, editFoodAllergy && styles.modalSelectorBtnActive, editFoodAllergy && { borderColor: COLORS.danger, backgroundColor: '#FFF1F1' }]}
+                      onPress={() => setEditFoodAllergy(!editFoodAllergy)}
+                      accessibilityRole="switch"
+                      accessibilityState={{ checked: editFoodAllergy }}
+                    >
+                      <Text style={[styles.modalSelectorBtnText, editFoodAllergy && { color: COLORS.danger }]}>⚠️ 알레르기 반응이 의심돼요</Text>
+                    </TouchableOpacity>
                   </View>
                 )}
 

@@ -43,6 +43,7 @@ import { LogDiaper } from './src/screens/LogDiaper';
 import { LogBath } from './src/screens/LogBath';
 import { LogWeight } from './src/screens/LogWeight';
 import { LogTemperature } from './src/screens/LogTemperature';
+import { LogBabyFood } from './src/screens/LogBabyFood';
 import { Statistics } from './src/screens/Statistics';
 import { Profile } from './src/screens/Profile';
 import { Diary } from './src/screens/Diary';
@@ -96,7 +97,7 @@ const legacyDeletionMessage = (prompt: LegacyDeletionPrompt): string => {
 function MainApp() {
   const [logs, setLogs] = useState<BabyLogEntry[]>([]);
   const [profile, setProfile] = useState<BabyProfile | null>(null);
-  const [activeScreen, setActiveScreen] = useState<'dashboard' | 'formula' | 'diaper' | 'bath' | 'weight' | 'temperature' | 'statistics' | 'profile' | 'diary'>('dashboard');
+  const [activeScreen, setActiveScreen] = useState<'dashboard' | 'formula' | 'diaper' | 'bath' | 'weight' | 'temperature' | 'babyFood' | 'statistics' | 'profile' | 'diary'>('dashboard');
   const [isLoading, setIsLoading] = useState(true);
   // 앱이 다시 앞으로 올 때마다 올라가는 값입니다. 가족 기록 알림 등록 맞추기가 씁니다.
   const [foregroundRevision, setForegroundRevision] = useState(0);
@@ -1056,6 +1057,8 @@ function MainApp() {
         return <LogWeight onAddLog={handleAddLog} onNavigate={setActiveScreen} />;
       case 'temperature':
         return <LogTemperature onAddLog={handleAddLog} onNavigate={setActiveScreen} />;
+      case 'babyFood':
+        return <LogBabyFood logs={logs} onAddLog={handleAddLog} onNavigate={setActiveScreen} />;
       case 'statistics':
         return <Statistics logs={logs} />;
       case 'diary':
@@ -1118,7 +1121,7 @@ function MainApp() {
     <View style={[
       styles.container, 
       { 
-        paddingTop: activeScreen === 'formula' || activeScreen === 'diaper' || activeScreen === 'bath' || activeScreen === 'weight' || activeScreen === 'temperature' || activeScreen === 'diary' ? insets.top : 0
+        paddingTop: activeScreen === 'formula' || activeScreen === 'diaper' || activeScreen === 'bath' || activeScreen === 'weight' || activeScreen === 'temperature' || activeScreen === 'babyFood' || activeScreen === 'diary' ? insets.top : 0
       }
     ]}>
       <StatusBar style="dark" />
