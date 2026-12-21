@@ -101,6 +101,7 @@ export const buildWidgetSnapshot = (logs: BabyLogEntry[], profile: BabyProfile, 
     bath: '목욕했어요',
     weight: '몸무게를 쟀어요',
     sleep: '잠에서 깼어요',
+    babyFood: '이유식을 먹었어요',
   };
   const feedingKind = latest?.feedingType === 'breast'
     ? '모유'
