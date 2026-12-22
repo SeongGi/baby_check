@@ -70,7 +70,7 @@ export const LogBabyFood: React.FC<LogBabyFoodProps> = ({ logs, onAddLog, onNavi
           <View style={styles.chipRow}>
             {recentMenus.map(recent => (
               <TouchableOpacity key={recent} style={styles.chip} onPress={() => setMenu(recent)} accessibilityRole="button" accessibilityLabel={`최근 메뉴 ${recent}`}>
-                <Text style={styles.chipText} numberOfLines={1}>{recent}</Text>
+                <Text style={styles.chipText} numberOfLines={2}>{recent}</Text>
               </TouchableOpacity>
             ))}
           </View>

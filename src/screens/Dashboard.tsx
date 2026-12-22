@@ -720,7 +720,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 disabled={timedPendingRef.current.has(type)}
               accessibilityLabel={active ? `${meta.endCta} 기록` : `${meta.startCta} 기록`}
             >
-              <View>
+              <View style={styles.timedQuickInfo}>
                 <Text style={styles.timedQuickTitle}>{active ? meta.activeTitle : meta.idleTitle}</Text>
                 <Text style={styles.timedQuickSub}>{active ? `${formatDuration(getElapsedMinutes(active))} 경과` : meta.idleSub}</Text>
               </View>
@@ -741,7 +741,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <View style={styles.summaryContainer}>
         {latestFeeding && nextFeedingAt && (
           <TouchableOpacity style={styles.nextFeedingCard} onPress={openNextFeedingModal}>
-            <View>
+            <View style={styles.nextFeedingLeft}>
               <Text style={styles.nextFeedingTitle}>⏰ 다음 수유</Text>
               <Text style={styles.nextFeedingSub}>
                 마지막 {formatTime(latestFeeding.timestamp)} · 터치하여 시간 변경
@@ -1441,6 +1441,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   babyName: {
+    flexShrink: 1,
+    marginRight: 8,
     fontSize: 24,
     fontWeight: 'bold',
     color: COLORS.text,
@@ -1555,9 +1557,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     borderRadius: 18,
     paddingVertical: 16,
+    paddingHorizontal: 2,
     minHeight: 76,
     flexDirection: 'row',
-    gap: 8,
+    // 큰 글씨에서 한 줄에 안 들어가면 글자를 아이콘 아래로 내립니다.
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    columnGap: 8,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -1620,6 +1626,7 @@ const styles = StyleSheet.create({
     flexBasis: '48%',
     minHeight: 96,
     flexDirection: 'column',
+    flexWrap: 'nowrap',
     gap: 2,
     paddingVertical: 12,
   },
@@ -1632,6 +1639,7 @@ const styles = StyleSheet.create({
   timedQuickButtonWide: {
     minHeight: 80,
   },
+  timedQuickInfo: { flex: 1, minWidth: 0, marginRight: 10 },
   timedQuickTitle: { color: COLORS.text, fontWeight: 'bold', fontSize: 15 },
   timedQuickSub: { color: COLORS.textMuted, fontSize: 11, marginTop: 3 },
   timedQuickAction: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
@@ -1680,7 +1688,7 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   timelineLeft: {
-    width: 60,
+    width: 66,
     alignItems: 'center',
     justifyContent: 'flex-start',
     paddingTop: 12,
@@ -2107,7 +2115,15 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 5,
   },
+  // 글자를 크게 쓰면 왼쪽 설명이 줄바꿈되고 오른쪽 시각은 카드 안에 남습니다.
+  nextFeedingLeft: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
   nextFeedingRight: {
+    flexShrink: 0,
+    maxWidth: '60%',
     alignItems: 'flex-end',
   },
   nextFeedingTime: {

@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: 'bold', color: COLORS.text, marginBottom: 8 },
   inputRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 22 },
   feverHint: { color: COLORS.danger, fontSize: 13, fontWeight: 'bold', marginTop: -12, marginBottom: 22 },
-  input: { flex: 1, minHeight: 54, borderWidth: 1.5, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 16, fontSize: 22, fontWeight: 'bold', color: COLORS.text, backgroundColor: COLORS.background },
+  input: { flex: 1, minWidth: 0, minHeight: 54, borderWidth: 1.5, borderColor: COLORS.border, borderRadius: 14, paddingHorizontal: 16, fontSize: 22, fontWeight: 'bold', color: COLORS.text, backgroundColor: COLORS.background },
   unit: { marginLeft: 10, fontSize: 16, fontWeight: 'bold', color: COLORS.textMuted },
   notes: { minHeight: 90, borderWidth: 1.5, borderColor: COLORS.border, borderRadius: 14, padding: 14, color: COLORS.text, backgroundColor: COLORS.background, textAlignVertical: 'top' },
   saveButton: { minHeight: 56, borderRadius: 18, backgroundColor: '#E07A5F', alignItems: 'center', justifyContent: 'center' },

@@ -11,6 +11,8 @@ interface BottleSliderProps {
 
 const BOTTLE_HEIGHT = 320; // height of the draggable bottle body in dp
 const MAX_ML = 300;
+const BOTTLE_INNER_HEIGHT = BOTTLE_HEIGHT - 8; // 위아래 테두리 4씩을 뺀 안쪽 높이
+const BUBBLE_HEIGHT = 36; // 끌 때 뜨는 숫자 말풍선이 큰 글씨에서 차지하는 높이
 
 export const BottleSlider: React.FC<BottleSliderProps> = ({ 
   value, 
@@ -137,7 +139,7 @@ export const BottleSlider: React.FC<BottleSliderProps> = ({
                   key={grad} 
                   style={[
                     styles.gradLineRow, 
-                    { top: gradY - 8 } // Center vertically
+                    { top: Math.max(0, gradY - 8) } // 세로 가운데에 맞추되 맨 위 300 눈금은 병 테두리에 잘리지 않게 합니다
                   ]}
                 >
                   <View style={[styles.gradTick, isFilled && styles.gradTickFilled]} />
@@ -151,7 +153,7 @@ export const BottleSlider: React.FC<BottleSliderProps> = ({
           
           {/* Animated floating bubble/indicator during drag */}
           {isDragging && (
-            <View style={[styles.floatingBubble, { bottom: getFillHeight() - 20 }]} pointerEvents="none">
+            <View style={[styles.floatingBubble, { bottom: Math.max(0, Math.min(BOTTLE_INNER_HEIGHT - BUBBLE_HEIGHT, getFillHeight() - 20)) }]} pointerEvents="none">
               <Text style={styles.floatingBubbleText}>{value} ml</Text>
             </View>
           )}
@@ -175,7 +177,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     borderRadius: 20,
     paddingVertical: 15,
-    paddingHorizontal: 25,
+    paddingHorizontal: 14,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -207,7 +209,8 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.primary,
     textAlign: 'center',
-    minWidth: 80,
+    // 폭을 정해 두어야 세 자리 숫자가 커져도 옆의 ml가 카드 안에 남습니다.
+    width: 110,
     padding: 0,
   },
   volumeUnit: {

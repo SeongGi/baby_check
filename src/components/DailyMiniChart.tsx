@@ -28,14 +28,14 @@ export const DailyMiniChart: React.FC<DailyMiniChartProps> = ({ days, onPress })
           const barHeight = day.formulaMl > 0 ? Math.max(3, Math.round((day.formulaMl / scale) * BAR_AREA_HEIGHT)) : 0;
           return (
             <View key={day.start} style={styles.column}>
-              <Text style={[styles.ml, isToday && styles.todayText]}>{day.formulaMl}</Text>
+              <Text style={[styles.ml, isToday && styles.todayText]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>{day.formulaMl}</Text>
               <View style={styles.barArea}>
                 <View style={[styles.bar, { height: barHeight, backgroundColor: isToday ? COLORS.primary : COLORS.primary + '55' }]} />
               </View>
-              <Text style={[styles.label, isToday && styles.todayText]}>{day.label}</Text>
+              <Text style={[styles.label, isToday && styles.todayText]} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1}>{day.label}</Text>
               <Text style={[styles.dayName, isToday && styles.todayText]}>{day.dayName}</Text>
-              <Text style={styles.diapers} numberOfLines={1}>💩{day.stools}</Text>
-              <Text style={styles.diapers} numberOfLines={1}>💧{day.urines}</Text>
+              <Text style={styles.diapers} numberOfLines={1} maxFontSizeMultiplier={1}>💩{day.stools}</Text>
+              <Text style={styles.diapers} numberOfLines={1} maxFontSizeMultiplier={1}>💧{day.urines}</Text>
             </View>
           );
         })}

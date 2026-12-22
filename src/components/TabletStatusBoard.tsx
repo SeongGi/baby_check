@@ -22,13 +22,14 @@ interface TabletStatusBoardProps {
 // 크기 1일 때 상태판이 차지하는 폭과 높이(dp)입니다. 칸이 이보다 작으면 줄이고 크면 조금 키웁니다.
 const REFERENCE_WIDTH = 520;
 const REFERENCE_HEIGHT = 640;
+const ACTIVE_ROW_EXTRA = 30; // 진행 중 항목 하나가 두 줄이 될 때 더 드는 높이
 const MIN_SCALE = 0.7;
 const MAX_SCALE = 1.25;
 
 /** 칸 크기에 맞는 배율입니다. 칸 크기를 모르면 1입니다. */
-export const getBoardScale = (fit?: { width: number; height: number } | null): number => {
+export const getBoardScale = (fit?: { width: number; height: number } | null, activeCount = 0): number => {
   if (!fit || !(fit.width > 0) || !(fit.height > 0)) return 1;
-  const scale = Math.min(fit.width / REFERENCE_WIDTH, fit.height / REFERENCE_HEIGHT);
+  const scale = Math.min(fit.width / REFERENCE_WIDTH, fit.height / (REFERENCE_HEIGHT + ACTIVE_ROW_EXTRA * activeCount));
   return Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 };
 
@@ -46,7 +47,7 @@ export const TabletStatusBoard: React.FC<TabletStatusBoardProps> = ({
   today,
   fit,
 }) => {
-  const scale = getBoardScale(fit);
+  const scale = getBoardScale(fit, activeTimed.length);
   const styles = useMemo(() => makeStyles(scale), [scale]);
   const progress = today.targetMl > 0 ? Math.min(1, today.formulaMl / today.targetMl) : 0;
   const overdue = nextFeedingMinutes !== null && nextFeedingMinutes <= 0;
@@ -119,7 +120,7 @@ export const TabletStatusBoard: React.FC<TabletStatusBoardProps> = ({
         <View style={[styles.card, styles.halfCard]}>
           <Text style={styles.cardTitle}>⏱ 진행 중</Text>
           {activeTimed.length > 0 ? activeTimed.map(item => (
-            <View key={item.key} style={styles.valueRow}>
+            <View key={item.key} style={[styles.valueRow, styles.activeRow]}>
               <Text style={[styles.activeTitle, { color: item.color }]} numberOfLines={1}>{item.title}</Text>
               <Text style={[styles.activeElapsed, { color: item.color }]} numberOfLines={1} adjustsFontSizeToFit>{item.elapsedText}</Text>
             </View>
@@ -225,6 +226,12 @@ const makeStyles = (scale: number) => {
       justifyContent: 'space-between',
       gap: s(12),
     },
+    // 제목과 경과 시간이 한 줄에 안 들어가면 경과 시간을 다음 줄로 내립니다.
+    activeRow: {
+      flexWrap: 'wrap',
+      columnGap: s(12),
+      rowGap: 0,
+    },
     heroValue: {
       fontSize: s(56),
       lineHeight: s(64),
@@ -255,6 +262,7 @@ const makeStyles = (scale: number) => {
       fontSize: s(18),
       color: COLORS.textMuted,
       paddingBottom: s(6),
+      flexShrink: 0,
     },
     nextFeedingCard: {
       backgroundColor: '#F3EFE8',
