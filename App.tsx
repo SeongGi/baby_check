@@ -1128,7 +1128,7 @@ function MainApp() {
       
       {/* Top Bar / App Header */}
       {showTabs && (
-        <View style={[styles.header, { paddingTop: insets.top, height: 50 + insets.top }]}>
+        <View style={[styles.header, { paddingTop: insets.top, minHeight: 50 + insets.top }]}>
           <View style={styles.headerBrand}>
             <Image source={require('./assets/icon.png')} style={styles.headerLogo} />
             <Text style={styles.headerTitle}>아기기록</Text>
@@ -1171,7 +1171,7 @@ function MainApp() {
         <View style={[
           styles.tabBar, 
           { 
-            height: tabBarHeight, 
+            minHeight: tabBarHeight,
             paddingBottom: bottomPadding 
           }
         ]}>
