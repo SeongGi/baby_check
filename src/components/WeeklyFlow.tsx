@@ -38,7 +38,7 @@ const Value = ({ value, unit, delta, digits }: { value: number | null; unit: str
   </View>
 );
 
-const WeekCard = ({ card }: { card: WeeklyCard }) => (
+const WeekCard = ({ card, showBabyFood }: { card: WeeklyCard; showBabyFood: boolean }) => (
   <View style={styles.card}>
     <View style={styles.cardHeader}>
       <Text style={styles.cardLabel}>{card.label}</Text>
@@ -55,6 +55,11 @@ const WeekCard = ({ card }: { card: WeeklyCard }) => (
     <Row emoji="🧷" label="하루 기저귀">
       <Value value={card.diapersPerDay} unit="회" delta={card.delta?.diapersPerDay} digits={1} />
     </Row>
+    {showBabyFood && (
+      <Row emoji="🥣" label="하루 이유식">
+        <Value value={card.babyFoodPerDay} unit="회" delta={card.delta?.babyFoodPerDay} digits={1} />
+      </Row>
+    )}
     <Row emoji="⚖️" label="체중">
       {card.weightKg === null
         ? <Text style={styles.valueMuted}>이 주 측정 없음</Text>
@@ -123,6 +128,10 @@ export const WeeklyFlow: React.FC<WeeklyFlowProps> = ({ logs }) => {
   if (cards.length === 0) return <Text style={styles.empty}>하루가 지나면 첫 주 카드가 만들어져요.</Text>;
 
   const maxFormula = Math.max(1, ...cards.map(card => card.formulaPerDay ?? 0));
+  // 이유식 기록이 있는 주가 하나도 없으면 이유식 줄을 그리지 않습니다.
+  const showBabyFood = cards.some(card => (card.babyFoodPerDay ?? 0) > 0);
+  // 카드가 8장을 넘으면 막대 한 칸이 좁아 글자를 줄입니다.
+  const narrowBars = cards.length > 8;
 
   return (
     <View>
@@ -138,7 +147,7 @@ export const WeeklyFlow: React.FC<WeeklyFlowProps> = ({ logs }) => {
       >
         {pageWidth > 0 && cards.map(card => (
           <View key={card.start} style={[styles.page, { width: pageWidth }]}>
-            <WeekCard card={card} />
+            <WeekCard card={card} showBabyFood={showBabyFood} />
           </View>
         ))}
       </ScrollView>
@@ -160,11 +169,11 @@ export const WeeklyFlow: React.FC<WeeklyFlowProps> = ({ logs }) => {
         <View style={styles.barChart}>
           {cards.map((card, index) => (
             <TouchableOpacity key={card.start} style={styles.barCol} onPress={() => goTo(index)} accessibilityRole="button" accessibilityLabel={`${card.label} 주로 이동`} accessibilityState={{ selected: index === selectedIndex }}>
-              <Text style={styles.barValue}>{card.formulaPerDay ?? ''}</Text>
+              <Text style={[styles.barValue, narrowBars && styles.barTextNarrow]} maxFontSizeMultiplier={1} numberOfLines={1}>{card.formulaPerDay ?? ''}</Text>
               <View style={styles.barTrack}>
                 <View style={[styles.barFill, { height: `${((card.formulaPerDay ?? 0) / maxFormula) * 100}%`, backgroundColor: index === selectedIndex ? COLORS.primary : COLORS.secondary }]} />
               </View>
-              <Text style={[styles.barLabel, index === selectedIndex && styles.barLabelActive]}>{formatMonthDay(card.start)}</Text>
+              <Text style={[styles.barLabel, index === selectedIndex && styles.barLabelActive, narrowBars && styles.barTextNarrow]} maxFontSizeMultiplier={1} numberOfLines={1}>{formatMonthDay(card.start)}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -209,4 +218,5 @@ const styles = StyleSheet.create({
   barFill: { width: '100%', borderRadius: 7 },
   barLabel: { fontSize: 9, color: COLORS.textMuted },
   barLabelActive: { fontWeight: 'bold', color: COLORS.text },
+  barTextNarrow: { fontSize: 8 },
 });

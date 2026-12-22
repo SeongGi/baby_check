@@ -12,6 +12,7 @@ const urine = ts => ({ id: id(), type: 'urine', timestamp: ts, wetness: 'medium'
 const stool = ts => ({ id: id(), type: 'stool', timestamp: ts, color: 'yellow', consistency: 'soft', amount: 'medium' });
 const sleep = (ts, endedAt) => ({ id: id(), type: 'sleep', timestamp: ts, ...(endedAt === undefined ? {} : { endedAt }) });
 const weight = (ts, weightKg) => ({ id: id(), type: 'weight', timestamp: ts, weightKg });
+const babyFood = ts => ({ id: id(), type: 'babyFood', timestamp: ts, menu: '쌀미음' });
 const repeat = (count, make) => Array.from({ length: count }, (_, index) => make(index));
 
 const tests = [];
@@ -118,7 +119,7 @@ test('8. 기록이 0건인 주는 평균이 null이고 맞닿은 증감도 null�
   const [first, gap, last] = cards;
   assert.equal(first.formulaPerDay === null, false);
   assert.equal(gap.coveredDays, 7);
-  for (const key of ['formulaPerDay', 'feedsPerDay', 'sleepHoursPerDay', 'diapersPerDay']) {
+  for (const key of ['formulaPerDay', 'feedsPerDay', 'sleepHoursPerDay', 'diapersPerDay', 'babyFoodPerDay']) {
     assert.equal(gap[key], null);
     assert.equal(gap.delta[key], null);
     assert.equal(last.delta[key], null);
@@ -163,6 +164,26 @@ test('12. 시각이 깨진 기록과 잘못된 상한은 결과를 망가뜨리�
   const broken = [{ ...formula(at(11, 1)), timestamp: Number.NaN }, ...good];
   assert.deepEqual(buildWeeklyCards(broken, NOW).map(card => card.coveredDays), buildWeeklyCards(good, NOW).map(card => card.coveredDays));
   assert.equal(buildWeeklyCards(good, NOW, Number.NaN).length, buildWeeklyCards(good, NOW).length);
+});
+
+test('13. 이유식은 하루 평균 횟수와 앞 주 대비 증감을 내고 기록이 없는 주는 null입니다', () => {
+  const logs = [
+    ...repeat(7, index => babyFood(at(11, 13 + index, 9))), // 7회 / 7일
+    ...repeat(16, index => babyFood(at(11, 20 + (index % 6), 8 + Math.floor(index / 6)))), // 2.29에서 2.3
+  ];
+  const cards = buildWeeklyCards(logs, NOW);
+  assert.equal(cards.length, 2);
+  assert.deepEqual(cards.map(card => card.babyFoodPerDay), [1, 2.3]);
+  assert.equal(cards[0].delta, null);
+  assert.equal(cards[1].delta.babyFoodPerDay, 1.3);
+  // 이유식 없이 다른 기록만 있는 주는 0이고 기록이 아예 없는 주는 null입니다.
+  const mixed = buildWeeklyCards([formula(at(11, 7)), babyFood(at(11, 22))], NOW);
+  assert.deepEqual(mixed.map(card => card.babyFoodPerDay), [0, null, 0.1]);
+  assert.equal(mixed[1].delta.babyFoodPerDay, null);
+  assert.equal(mixed[2].delta.babyFoodPerDay, null);
+  // 첫 주가 5일뿐이면 7이 아니라 5로 나눕니다.
+  const partial = buildWeeklyCards(repeat(4, index => babyFood(at(11, 22 + index))), NOW);
+  assert.deepEqual(partial.map(card => [card.coveredDays, card.babyFoodPerDay]), [[5, 0.8]]);
 });
 
 let failed = 0;

@@ -7,6 +7,7 @@ export interface WeeklyDelta {
   feedsPerDay: number | null;
   sleepHoursPerDay: number | null;
   diapersPerDay: number | null;
+  babyFoodPerDay: number | null;
 }
 
 export interface WeeklyCard {
@@ -19,6 +20,7 @@ export interface WeeklyCard {
   feedsPerDay: number | null; // 소수 1자리
   sleepHoursPerDay: number | null; // 소수 1자리
   diapersPerDay: number | null; // 대변과 소변 합계 소수 1자리
+  babyFoodPerDay: number | null; // 이유식 횟수 소수 1자리
   weightKg: number | null; // 이 주에 잰 마지막 체중
   weightDeltaKg: number | null; // 이 주 이전에 잰 가장 최근 체중과의 차이 소수 2자리
   delta: WeeklyDelta | null; // 바로 앞 주와의 차이
@@ -102,6 +104,7 @@ export function buildWeeklyCards(allLogs: BabyLogEntry[], now: number = Date.now
     let feedsPerDay: number | null = null;
     let sleepHoursPerDay: number | null = null;
     let diapersPerDay: number | null = null;
+    let babyFoodPerDay: number | null = null;
     if (coveredDays > 0 && weekLogs.length > 0) {
       const weekFormulas = formulas.filter(log => inWeek(log.timestamp));
       const formulaTotal = weekFormulas.reduce((sum, log) => sum + log.amount, 0);
@@ -116,6 +119,7 @@ export function buildWeeklyCards(allLogs: BabyLogEntry[], now: number = Date.now
       feedsPerDay = roundTo(weekFormulas.length / coveredDays, 1);
       sleepHoursPerDay = roundTo(sleepMinutes / coveredDays / 60, 1);
       diapersPerDay = roundTo(diapers / coveredDays, 1);
+      babyFoodPerDay = roundTo(weekLogs.filter(log => log.type === 'babyFood').length / coveredDays, 1);
     }
 
     let weightKg: number | null = null;
@@ -135,6 +139,7 @@ export function buildWeeklyCards(allLogs: BabyLogEntry[], now: number = Date.now
       feedsPerDay,
       sleepHoursPerDay,
       diapersPerDay,
+      babyFoodPerDay,
       weightKg,
       weightDeltaKg: weightKg !== null && previousWeight !== null ? roundTo(weightKg - previousWeight, 2) : null,
       delta: null,
@@ -151,6 +156,7 @@ export function buildWeeklyCards(allLogs: BabyLogEntry[], now: number = Date.now
         feedsPerDay: diff(card.feedsPerDay, previous.feedsPerDay, 1),
         sleepHoursPerDay: diff(card.sleepHoursPerDay, previous.sleepHoursPerDay, 1),
         diapersPerDay: diff(card.diapersPerDay, previous.diapersPerDay, 1),
+        babyFoodPerDay: diff(card.babyFoodPerDay, previous.babyFoodPerDay, 1),
       },
     };
   });

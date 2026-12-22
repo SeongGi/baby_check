@@ -4,6 +4,9 @@ import { BabyLogEntry, FormulaLog, SleepLog, TummyTimeLog, PlayLog, WeightLog, T
 import { COLORS } from '../theme/colors';
 import { withoutDiaryLogs } from '../utils/diary';
 import { WeeklyFlow } from '../components/WeeklyFlow';
+import { BabyFoodStats } from '../components/BabyFoodStats';
+import { BABY_FOOD_COLOR } from '../utils/babyFood';
+import { formatNumber, summarizeBabyFood } from '../utils/babyFoodStats';
 
 interface StatisticsProps { logs: BabyLogEntry[]; }
 type Range = 'week' | 'weekly' | 'all';
@@ -51,6 +54,20 @@ const formatDuration = (minutes: number) => {
   return hours > 0 ? `${hours}시간${restMinutes > 0 ? ` ${restMinutes}분` : ''}` : `${restMinutes}분`;
 };
 
+const Metric = ({ emoji, label, value, unit, tint }: { emoji: string; label: string; value: string | number; unit: string; tint: string }) => (
+  <View style={[styles.metricItem, { backgroundColor: tint }]} accessible accessibilityLabel={[label, value, unit].filter(part => part !== '').join(' ')}>
+    <View style={styles.metricHeader}>
+      <Text style={styles.metricEmoji}>{emoji}</Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+    </View>
+    {/* 값은 띄어쓰기에서만 줄이 바뀌도록 낱말마다 Text를 나눕니다. */}
+    <View style={styles.metricValueRow}>
+      {String(value).split(' ').map((part, index) => <Text key={index} style={styles.metricValue}>{part}</Text>)}
+      {unit !== '' && <Text style={styles.metricUnit}>{unit}</Text>}
+    </View>
+  </View>
+);
+
 export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
   const [range, setRange] = useState<Range>('week');
   // 일기와 댓글은 활동이 아니므로, 하루 평균의 일수와 "총 N개의 활동 기록"까지 모든 계산에서 뺍니다.
@@ -69,6 +86,7 @@ export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
     const stools = dayLogs.filter(log => log.type === 'stool').length;
     const urines = dayLogs.filter(log => log.type === 'urine').length;
     const baths = dayLogs.filter(log => log.type === 'bath').length;
+    const babyFoods = dayLogs.filter(log => log.type === 'babyFood').length;
     const sleepMinutes = logs.filter((log): log is SleepLog => log.type === 'sleep').reduce((sum, log) => sum + getActivityMinutesForDay(log, date), 0);
     const napMinutes = logs.filter((log): log is SleepLog => log.type === 'sleep').reduce((sum, log) => sum + getNapMinutesForDay(log, date), 0);
     const tummyTimeMinutes = logs.filter((log): log is TummyTimeLog => log.type === 'tummyTime').reduce((sum, log) => sum + getActivityMinutesForDay(log, date), 0);
@@ -76,7 +94,7 @@ export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
     return {
       dateStr: `${date.getMonth() + 1}/${date.getDate()}`,
       dayName: ['일', '월', '화', '수', '목', '금', '토'][date.getDay()],
-      formulaAmount, stools, urines, baths, sleepMinutes, napMinutes, tummyTimeMinutes, playMinutes, totalDiapers: stools + urines,
+      formulaAmount, stools, urines, baths, babyFoods, sleepMinutes, napMinutes, tummyTimeMinutes, playMinutes, totalDiapers: stools + urines,
     };
   });
 
@@ -109,22 +127,19 @@ export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
   const lastDay = sortedTimestamps[sortedTimestamps.length - 1];
   const elapsedDays = firstDay ? Math.max(1, Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(firstDay).setHours(0, 0, 0, 0)) / DAY) + 1) : 1;
   const divisor = range === 'week' ? 7 : elapsedDays;
+  // 최근 7일의 끝은 내일 현지 자정입니다. 막대, 요약 격자, 이유식 카드가 같은 기간을 셉니다.
+  const tomorrow = new Date(last7Days[6]);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const allBabyFood = summarizeBabyFood(logs);
+  const hasBabyFood = allBabyFood.count > 0;
+  const babyFood = range === 'week' ? summarizeBabyFood(logs, { start: last7Days[0].getTime(), end: tomorrow.getTime() }) : allBabyFood;
   const summary = range === 'week'
-    ? { formula: Math.round(weekFormula / divisor), stools: (weekStools / divisor).toFixed(1), urines: (weekUrines / divisor).toFixed(1), baths: (weekBaths / divisor).toFixed(1), sleep: (weekSleepMinutes / divisor / 60).toFixed(1), nap: formatDuration(Math.round(weekNapMinutes / divisor)), tummyTime: formatDuration(Math.round(weekTummyTimeMinutes / divisor)), play: formatDuration(Math.round(weekPlayMinutes / divisor)) }
-    : { formula: allFormula, stools: String(allStools), urines: String(allUrines), baths: String(allBaths), sleep: formatDuration(allSleepMinutes), nap: formatDuration(allNapMinutes), tummyTime: formatDuration(allTummyTimeMinutes), play: formatDuration(allPlayMinutes) };
+    ? { formula: formatNumber(Math.round(weekFormula / divisor)), stools: (weekStools / divisor).toFixed(1), urines: (weekUrines / divisor).toFixed(1), baths: (weekBaths / divisor).toFixed(1), sleep: (weekSleepMinutes / divisor / 60).toFixed(1), nap: formatDuration(Math.round(weekNapMinutes / divisor)), tummyTime: formatDuration(Math.round(weekTummyTimeMinutes / divisor)), play: formatDuration(Math.round(weekPlayMinutes / divisor)) }
+    : { formula: formatNumber(allFormula), stools: formatNumber(allStools), urines: formatNumber(allUrines), baths: formatNumber(allBaths), sleep: formatDuration(allSleepMinutes), nap: formatDuration(allNapMinutes), tummyTime: formatDuration(allTummyTimeMinutes), play: formatDuration(allPlayMinutes) };
   const maxFormula = Math.max(1000, ...dailyData.map(day => day.formulaAmount));
   const maxDiapers = Math.max(8, ...dailyData.map(day => day.totalDiapers));
   const maxBaths = Math.max(2, ...dailyData.map(day => day.baths));
-
-  const Metric = ({ emoji, label, value, unit, tint }: { emoji: string; label: string; value: string | number; unit: string; tint: string }) => (
-    <View style={[styles.metricItem, { backgroundColor: tint }]}>
-      <Text style={styles.metricEmoji}>{emoji}</Text>
-      <View>
-        <Text style={styles.metricLabel}>{label}</Text>
-        <Text style={styles.metricValue}>{value} <Text style={styles.metricUnit}>{unit}</Text></Text>
-      </View>
-    </View>
-  );
+  const maxBabyFoods = Math.max(3, ...dailyData.map(day => day.babyFoods));
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
@@ -160,6 +175,7 @@ export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
             <Metric emoji="☀️" label={range === 'week' ? '평균 낮잠' : '낮잠 시간'} value={summary.nap} unit="" tint="#FFF3D6" />
             <Metric emoji="🤸" label={range === 'week' ? '평균 터미타임' : '터미타임'} value={summary.tummyTime} unit="" tint="#FDF1E4" />
             <Metric emoji="🎈" label={range === 'week' ? '평균 놀기시간' : '놀기시간'} value={summary.play} unit="" tint="#EDF7ED" />
+            {hasBabyFood && <Metric emoji="🥣" label="이유식" value={range === 'week' ? (babyFood.count / 7).toFixed(1) : formatNumber(babyFood.count)} unit="회" tint="#F1F6E9" />}
             {latestWeight && <Metric emoji="⚖️" label="최근 체중" value={latestWeight.weightKg} unit="kg" tint="#EAF0F7" />}
             {latestTemperature && <Metric emoji="🌡️" label="최근 체온" value={latestTemperature.temperatureC} unit="℃" tint="#FBECE7" />}
           </View>
@@ -190,8 +206,17 @@ export const Statistics: React.FC<StatisticsProps> = ({ logs: allLogs }) => {
                 {dailyData.map(day => <Bar key={day.dateStr} value={day.baths} max={maxBaths} day={day} color={COLORS.bath} />)}
               </View>
             </View>
+            {hasBabyFood && (
+              <View style={styles.chartCard}>
+                <Text style={styles.chartTitle}>이유식 횟수 (회)</Text>
+                <View style={styles.barChartContainer}>
+                  {dailyData.map(day => <Bar key={day.dateStr} value={day.babyFoods} max={maxBabyFoods} day={day} color={BABY_FOOD_COLOR} />)}
+                </View>
+              </View>
+            )}
           </>
         )}
+        {hasBabyFood && <BabyFoodStats summary={babyFood} range={range} />}
         {latestWeight && (
           <View style={styles.periodCard}>
             <Text style={styles.periodTitle}>⚖️ 성장 기록</Text>
@@ -247,17 +272,19 @@ const styles = StyleSheet.create({
   summaryCard: { backgroundColor: COLORS.card, borderRadius: 22, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: COLORS.border, elevation: 2 },
   cardHeader: { fontSize: 15, fontWeight: 'bold', color: COLORS.text, marginBottom: 12 },
   metricGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  metricItem: { width: '48%', flexGrow: 1, minHeight: 86, borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center' },
-  metricEmoji: { fontSize: 25, marginRight: 10 },
-  metricLabel: { fontSize: 11, color: COLORS.textMuted, marginBottom: 3 },
+  metricItem: { width: '48%', flexGrow: 1, minWidth: 0, minHeight: 86, borderRadius: 16, padding: 12, justifyContent: 'center' },
+  metricHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  metricEmoji: { fontSize: 18, marginRight: 6 },
+  metricLabel: { flexShrink: 1, fontSize: 11, color: COLORS.textMuted },
+  metricValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4 },
   metricValue: { fontSize: 17, fontWeight: 'bold', color: COLORS.text },
   metricUnit: { fontSize: 11, fontWeight: 'normal', color: COLORS.textMuted },
   averageHint: { marginTop: 12, color: COLORS.textMuted, fontSize: 12, textAlign: 'center' },
   chartCard: { backgroundColor: COLORS.card, borderRadius: 22, padding: 16, marginBottom: 20, borderWidth: 1, borderColor: COLORS.border, elevation: 2 },
   chartTitle: { fontSize: 14, fontWeight: 'bold', color: COLORS.text, marginBottom: 18 },
-  barChartContainer: { flexDirection: 'row', alignItems: 'flex-end', height: 170, paddingHorizontal: 4 },
+  barChartContainer: { flexDirection: 'row', alignItems: 'flex-end', minHeight: 170, paddingHorizontal: 4 },
   barCol: { flex: 1, alignItems: 'center' },
-  barValue: { height: 14, fontSize: 9, fontWeight: 'bold', color: COLORS.textMuted },
+  barValue: { minHeight: 14, fontSize: 9, fontWeight: 'bold', color: COLORS.textMuted },
   barTrack: { width: 15, height: 120, backgroundColor: 'rgba(0,0,0,0.035)', borderRadius: 7, justifyContent: 'flex-end', overflow: 'hidden', marginBottom: 7 },
   barFill: { width: '100%', borderRadius: 7 },
   barSegment: { width: '100%' },
